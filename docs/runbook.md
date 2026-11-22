@@ -11,7 +11,7 @@ For the people who run it. [architecture.md](architecture.md) says how it works.
 | `agg-browser` | Headless Chromium for the scraper. | Nothing. |
 | `agg-console` | The console. | Nothing. |
 
-They need PostgreSQL and pacod-id. Prometheus and Grafana are optional. A stack without pacod-demo
+They need PostgreSQL and pacod-id. Prometheus and Grafana are optional. A stack without pacod-stack
 gets its own copies from `deploy/docker-compose.standalone.yml`.
 
 ## 2. Ports
@@ -122,7 +122,7 @@ Rebuilding `agg-browser` takes Chromium's security fixes, so do it even without 
 
 An `AGG_LLM_URL` that points at a gateway keeps working after the upgrade that added the modes, but
 it reads as standalone. Move it to `AGG_GW_URL`, `AGG_GW_KEY` and `AGG_GW_MODEL`. In the full stack,
-pacod-demo makes that move itself once it is updated too, so the stack runs in gateway mode after
+pacod-stack makes that move itself once it is updated too, so the stack runs in gateway mode after
 `make up`. Either way, a model saved on **Settings** before the upgrade is now standalone mode's.
 Enter it again as the model in gateway mode. Until then pages wait, and **Overview** says why.
 
@@ -268,8 +268,8 @@ Two things change in standalone mode:
   fails with `the extraction model did not answer with a JSON object`. Try a model that reasons
   less, or a **Context window** on **Settings** under 64,000, which gives each call less to read.
 
-In the full stack, pacod-demo always sets gateway mode's variables, to the gateway and the
+In the full stack, pacod-stack always sets gateway mode's variables, to the gateway and the
 aggregator's key there. To offer standalone mode as well, set `AGG_LLM_URL`, `AGG_LLM_MODEL` and
-`AGG_LLM_MAX_TOKENS_FIELD` in `demo.env`, and `AGG_LLM_KEY` in `demo.local.env`, then `make up`.
+`AGG_LLM_MAX_TOKENS_FIELD` in `stack.env`, and `AGG_LLM_KEY` in `stack.local.env`, then `make up`.
 `AGG_GW_MODEL` names the gateway's model there. Both endpoints are then on the server, each with its
 own key, and the gateway's key is never sent to the endpoint named.

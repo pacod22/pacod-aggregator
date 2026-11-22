@@ -1,5 +1,5 @@
 # The edge of pacod-aggregator's own stack: the global options, pacod-id's pages, then every
-# product's site blocks (platform/caddy/*.caddy, here agg.caddy alone). pacod-demo's Caddyfile does
+# product's site blocks (platform/caddy/*.caddy, here agg.caddy alone). pacod-stack's Caddyfile does
 # the same for the full stack.
 #
 # A server sets AGG_SITE, AGG_API_SITE and AGG_ID_SITE to its https:// addresses, and Caddy obtains

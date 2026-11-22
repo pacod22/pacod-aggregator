@@ -8,8 +8,8 @@
 #
 # The shared components (pacod-postgres, pacod-id, pacod-caddy, pacod-prometheus, pacod-grafana)
 # come from docker-compose.standalone.yml in the aggregator's own stack, or from the full stack
-# (pacod-demo), which loads this file and provides them once. The naming convention is
-# pacod-demo/docs/NETWORK.md.
+# (pacod-stack), which loads this file and provides them once. The naming convention is
+# pacod-stack/docs/NETWORK.md.
 #
 # Settings come from deploy/.env (copy deploy/.env.example; git-ignored).
 #
@@ -28,7 +28,7 @@
 
 name: pacod-aggregator
 
-# Every service rotates its log (pacod-demo/docs/LOGGING.md) and names itself with SERVICE_NAME.
+# Every service rotates its log (pacod-stack/docs/LOGGING.md) and names itself with SERVICE_NAME.
 x-logging: &logging
   driver: json-file
   options:
@@ -46,7 +46,7 @@ services:
     <<: *locked-down
     image: ${AGG_REGISTRY:-}pacod-agg:${AGG_VERSION:-0.1.0}
     # Built from this checkout when the image is missing, so a stack that includes only this file
-    # (pacod-demo) starts without "make images" or a registry.
+    # (pacod-stack) starts without "make images" or a registry.
     build:
       context: ..
       dockerfile: deploy/docker/rust.Dockerfile

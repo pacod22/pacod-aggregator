@@ -1,6 +1,6 @@
 # pacod-aggregator's own stack, standalone: its copies of the shared components, under their shared
-# names (pacod-demo/docs/NETWORK.md). Loaded together with docker-compose.yml by "make up". The full
-# stack (pacod-demo) does not load this file: it runs one of each shared component for every
+# names (pacod-stack/docs/NETWORK.md). Loaded together with docker-compose.yml by "make up". The full
+# stack (pacod-stack) does not load this file: it runs one of each shared component for every
 # product.
 #
 #   pacod-postgres, pacod-db-init   the aggregator's role and database (platform/postgres)

@@ -6,7 +6,7 @@
 # own.
 set -euo pipefail
 
-# Not agg-*: that prefix is the stack's own services, and pacod-demo's preflight takes a running
+# Not agg-*: that prefix is the stack's own services, and pacod-stack's preflight takes a running
 # agg-* container for another stack (as pacod-gw's pgw-test-* and pacod-id's pid-test-pg avoid theirs).
 start() {
   local name="$1"

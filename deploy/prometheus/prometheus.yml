@@ -1,4 +1,4 @@
-# Prometheus of pacod-aggregator's own stack. The full stack (pacod-demo) has one for every product.
+# Prometheus of pacod-aggregator's own stack. The full stack (pacod-stack) has one for every product.
 global:
   scrape_interval: 15s
   evaluation_interval: 30s

@@ -17,7 +17,7 @@ A bug report helps most when it gives:
 
 - the version or commit, and which part is affected: the catalogue API, the scraper, the
   console, the catalogue crate, or the deployment files;
-- how you run it: Docker Compose on its own or inside pacod-demo, and the vendors and pages
+- how you run it: Docker Compose on its own or inside pacod-stack, and the vendors and pages
   involved;
 - the steps to reproduce, and what happens compared with what should happen;
 - the error messages and log lines.
