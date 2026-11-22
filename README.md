@@ -72,7 +72,7 @@ deployment, see [docs/runbook.md](docs/runbook.md).
 | [docs/architecture.md](docs/architecture.md) | How it works, and what a consumer can rely on. |
 | [docs/runbook.md](docs/runbook.md) | Running it. |
 | [docs/threat-model.md](docs/threat-model.md) | What it defends against, and what it does not. |
-| [docs/integration.md](docs/integration.md) | Joining pacod-gw, pacod-id and pacod-demo. |
+| [docs/integration.md](docs/integration.md) | Joining pacod-gw, pacod-id and pacod-stack. |
 
 ## Licence
 

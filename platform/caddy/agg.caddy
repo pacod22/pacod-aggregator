@@ -1,5 +1,5 @@
 # pacod-aggregator's sites behind the shared edge (pacod-caddy): the public catalogue and the
-# console. Site blocks only, no global options: imported by a Caddyfile that holds them (pacod-demo's
+# console. Site blocks only, no global options: imported by a Caddyfile that holds them (pacod-stack's
 # for the full stack) with `import /etc/caddy/sites/*.caddy`. Snippet names carry the prefix agg_.
 #
 #   AGG_API_SITE           the public catalogue's address
@@ -16,7 +16,7 @@
 		format filter {
 			wrap {$AGG_CADDY_LOG_FORMAT:console}
 			fields {
-				# What must never be logged (pacod-demo/docs/LOGGING.md): sign-in codes and state,
+				# What must never be logged (pacod-stack/docs/LOGGING.md): sign-in codes and state,
 				# one-time tokens, hints, return paths; the Referer and the redirect target that
 				# carry the same.
 				request>uri query {

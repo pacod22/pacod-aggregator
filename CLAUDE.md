@@ -16,7 +16,7 @@ Read [README.md](README.md) first, then [docs/architecture.md](docs/architecture
 | `ui/` | The console (SvelteKit). Files copied from pacod-gw say so in their first line. |
 | `authz/agg.yaml` | Roles and permissions; the server's checks and `ui/src/lib/authz.generated.ts` come from it. |
 | `deploy/` | Dockerfiles, compose files, Caddy, pacod-id, Prometheus, Grafana. `docker-compose.yml` is the app file, `docker-compose.standalone.yml` its copies of the shared components, `docker-compose.dev.yml` the overrides for development. |
-| `platform/` | The fragments of the shared configuration, read by this stack and by the full stack (pacod-demo). |
+| `platform/` | The fragments of the shared configuration, read by this stack and by the full stack (pacod-stack). |
 | `vendor/pacod-id`, `ui/vendor` | pacod-id at a pinned commit, by `scripts/vendor-pacod-id.sh`. Never edit them here. |
 
 ## Commands

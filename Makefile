@@ -59,7 +59,7 @@ deny: ## cargo deny
 
 verify: fmt-check clippy test openapi-check authz-check ui-check deny vendor-check ## Every check before a commit
 
-network: ## The shared networks (pacod-demo/docs/NETWORK.md); pacod-admin-net is internal
+network: ## The shared networks (pacod-stack/docs/NETWORK.md); pacod-admin-net is internal
 	@docker network inspect pacod-net >/dev/null 2>&1 || docker network create pacod-net >/dev/null
 	@docker network inspect pacod-admin-net >/dev/null 2>&1 || docker network create --internal pacod-admin-net >/dev/null
 	@test "$$(docker network inspect -f '{{.Internal}}' pacod-admin-net)" = true || { echo "pacod-admin-net must be internal"; exit 1; }
@@ -83,7 +83,7 @@ smoke: ## End to end against the development stack, signing in through pacod-id
 	cargo run -q -p pacod-agg-testkit --bin agg-smoke
 
 # The app file names shared components it depends on, so it is valid only together with a file
-# that defines them: the standalone file here, pacod-demo's in the full stack.
+# that defines them: the standalone file here, pacod-stack's in the full stack.
 deploy-check: ## The compose files, the edge, the alert rules and their tests, and the dashboard
 	$(COMPOSE) config -q
 	$(DEV) config -q
