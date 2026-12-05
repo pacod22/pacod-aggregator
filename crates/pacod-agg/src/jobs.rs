@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 
 use axum::Json;
-use chrono::{DateTime, Utc};
+use jiff::{SignedDuration, Timestamp};
 use pacod_agg_jobs::jobs::{
     CheckWork, HeartbeatReply, HeartbeatRequest, JOB_CHECK, JOB_SCAN, JobResult, LeaseReply, LeaseRequest, PageTask,
     ReleaseRequest, ScanReport, ScanRoot, ScanVendor, ScanWork,
@@ -196,7 +196,8 @@ pub async fn lease(st: &AppState, req: &LeaseRequest) -> ApiResult<Json<LeaseRep
         }
         None => {
             let schedule = if check { &settings.schedule } else { &settings.scan_schedule };
-            let due = settings.enabled && due_by(schedule, &settings.time_zone, state.last_started_at, Utc::now());
+            let due =
+                settings.enabled && due_by(schedule, &settings.time_zone, state.last_started_at, Timestamp::now());
             if !due && !state.run_requested {
                 return Ok(nothing(true));
             }
@@ -337,7 +338,7 @@ pub async fn finish(st: &AppState, run_id: &str, res: &JobResult) -> ApiResult<J
 /// Closes the runs nobody took over long after their lease ran out. A run left open keeps the job
 /// from starting another; the next lease would close it too, but only when a scraper asks.
 pub async fn close_lapsed(st: &AppState) -> ApiResult<()> {
-    let lapsed = Utc::now() - chrono::Duration::minutes(LAPSED_MINUTES);
+    let lapsed = Timestamp::now() - SignedDuration::from_mins(LAPSED_MINUTES);
     for job in [JOB_CHECK, JOB_SCAN] {
         let state = st.store.job_state(job).await?;
         if let (Some(open), Some(until)) = (state.current_run, state.lease_until)
@@ -355,9 +356,9 @@ pub async fn close_lapsed(st: &AppState) -> ApiResult<()> {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct JobView {
     pub schedule: String,
-    pub last_started_at: Option<DateTime<Utc>>,
+    pub last_started_at: Option<Timestamp>,
     /// The next scheduled start. Absent while the jobs are switched off.
-    pub next_run_at: Option<DateTime<Utc>>,
+    pub next_run_at: Option<Timestamp>,
     /// A run was asked for and has not started yet.
     pub run_requested: bool,
     pub running: bool,
@@ -378,7 +379,7 @@ pub struct BrowserView {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ScraperView {
     /// When a scraper last asked for work.
-    pub last_seen_at: Option<DateTime<Utc>>,
+    pub last_seen_at: Option<Timestamp>,
     /// Whether one asked in the last five minutes.
     pub present: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -410,7 +411,7 @@ async fn job_view(
     let schedule = if name == JOB_CHECK { &settings.schedule } else { &settings.scan_schedule };
     let next_run_at = settings
         .enabled
-        .then(|| next_after(schedule, &settings.time_zone, state.last_started_at.unwrap_or_else(Utc::now)))
+        .then(|| next_after(schedule, &settings.time_zone, state.last_started_at.unwrap_or_else(Timestamp::now)))
         .flatten();
     let view = JobView {
         schedule: schedule.clone(),
@@ -483,7 +484,7 @@ pub async fn status(st: &AppState) -> ApiResult<StatusView> {
     });
     let scraper = ScraperView {
         last_seen_at,
-        present: last_seen_at.is_some_and(|t| (Utc::now() - t).num_seconds() <= PRESENT_SECONDS),
+        present: last_seen_at.is_some_and(|t| Timestamp::now().duration_since(t).as_secs() <= PRESENT_SECONDS),
         version: agent["version"].as_str().map(str::to_owned),
         browser,
     };

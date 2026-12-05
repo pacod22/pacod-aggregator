@@ -7,7 +7,7 @@
 
 use std::fmt::{self, Write as _};
 
-use chrono::{SecondsFormat, Utc};
+use jiff::Timestamp;
 use serde_json::{Number, Value};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Subscriber};
@@ -66,7 +66,7 @@ where
         }
         let message = fields.message.take().filter(|m| !m.is_empty()).unwrap_or_else(|| meta.name().to_owned());
         let line = Line {
-            timestamp: &Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
+            timestamp: &log_time(Timestamp::now()),
             level: meta.level(),
             service: &self.service,
             logger: meta.target(),
@@ -283,6 +283,12 @@ impl Visit for Fields {
     }
 }
 
+/// A time as the log writes it: RFC 3339 in UTC, to the millisecond, with `Z`
+/// (2026-10-23T06:41:07.695Z).
+fn log_time(t: Timestamp) -> String {
+    t.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::{Arc, Mutex};
@@ -358,7 +364,17 @@ mod tests {
         let b = ts.as_bytes();
         assert_eq!((b[4], b[7], b[10], b[13], b[16], b[19], b[23]), (b'-', b'-', b'T', b':', b':', b'.', b'Z'), "{ts}");
         assert!(ts[20..23].bytes().all(|c| c.is_ascii_digit()), "{ts}");
-        assert!(chrono::DateTime::parse_from_rfc3339(&ts).is_ok(), "{ts}");
+        assert!(ts.parse::<Timestamp>().is_ok(), "{ts}");
+    }
+
+    /// The text chrono's `to_rfc3339_opts(SecondsFormat::Millis, true)` wrote, which the log kept.
+    #[test]
+    fn the_timestamp_has_three_digits_of_milliseconds_always() {
+        let at = |nanos: i32| log_time(Timestamp::new(1_796_210_123, nanos).unwrap());
+        assert_eq!(at(0), "2026-12-02T11:15:23.000Z");
+        assert_eq!(at(5_000_000), "2026-12-02T11:15:23.005Z");
+        assert_eq!(at(120_000_000), "2026-12-02T11:15:23.120Z");
+        assert_eq!(at(123_456_789), "2026-12-02T11:15:23.123Z");
     }
 
     #[test]

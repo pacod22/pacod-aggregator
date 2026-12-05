@@ -1,13 +1,16 @@
 //! Vendors.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, Row};
 
+use super::db_time::{at, at_opt};
 use super::{Result, Store};
 
 /// A company whose API serves models.
-#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Vendor {
     pub id: String,
     pub display_name: String,
@@ -21,9 +24,9 @@ pub struct Vendor {
     /// Whether every active page was read without failure at the last check. The catalogue says
     /// a vendor is complete only then.
     pub read_complete: bool,
-    pub checked_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub checked_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 /// A vendor as an administrator adds or changes it.
@@ -47,6 +50,23 @@ fn usd() -> String {
 
 fn yes() -> bool {
     true
+}
+
+impl FromRow<'_, PgRow> for Vendor {
+    fn from_row(row: &PgRow) -> sqlx::Result<Self> {
+        Ok(Self {
+            id: row.try_get("id")?,
+            display_name: row.try_get("display_name")?,
+            sites: row.try_get("sites")?,
+            currency: row.try_get("currency")?,
+            enabled: row.try_get("enabled")?,
+            complete: row.try_get("complete")?,
+            read_complete: row.try_get("read_complete")?,
+            checked_at: at_opt(row, "checked_at")?,
+            created_at: at(row, "created_at")?,
+            updated_at: at(row, "updated_at")?,
+        })
+    }
 }
 
 impl Store {

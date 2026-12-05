@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use metrics::{describe_gauge, gauge};
 use metrics_exporter_prometheus::{PrometheusBuilder, PrometheusHandle};
 use metrics_util::MetricKindMask;
@@ -30,11 +30,11 @@ pub fn install() -> anyhow::Result<PrometheusHandle> {
 
 /// Sets the gauges from the stored state. `started` stands for a scraper's last visit until one
 /// comes, so that a scraper that never comes raises the alert too.
-pub async fn publish(st: &AppState, started: DateTime<Utc>) -> ApiResult<()> {
+pub async fn publish(st: &AppState, started: Timestamp) -> ApiResult<()> {
     let store = &st.store;
     let (check, scan) = (store.job_state(JOB_CHECK).await?, store.job_state(JOB_SCAN).await?);
     let seen = check.last_polled_at.max(scan.last_polled_at).unwrap_or(started);
-    gauge!("agg_scraper_seen_age_seconds").set((Utc::now() - seen).num_seconds() as f64);
+    gauge!("agg_scraper_seen_age_seconds").set(Timestamp::now().duration_since(seen).as_secs() as f64);
     let (settings, _) = st.settings().await?;
     gauge!("agg_jobs_enabled").set(if settings.enabled { 1.0 } else { 0.0 });
 

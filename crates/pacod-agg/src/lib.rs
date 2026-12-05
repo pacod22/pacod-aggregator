@@ -92,7 +92,7 @@ async fn bind(what: &str, addr: &str) -> anyhow::Result<TcpListener> {
 /// Housekeeping, once a minute and at the start: closes runs a scraper left open and sets the
 /// gauges.
 async fn upkeep(state: AppState, mut stop: watch::Receiver<bool>) {
-    let started = chrono::Utc::now();
+    let started = jiff::Timestamp::now();
     let mut minute = tokio::time::interval(Duration::from_secs(60));
     loop {
         tokio::select! {

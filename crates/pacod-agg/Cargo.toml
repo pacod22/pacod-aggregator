@@ -4,6 +4,8 @@ description = "pacod-aggregator's server: the public catalogue, the admin and in
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+# sqlx 0.9 needs Rust 1.94.
+rust-version = "1.94"
 publish.workspace = true
 
 [lib]
@@ -23,11 +25,10 @@ pacod-id-client.workspace = true
 
 anyhow.workspace = true
 axum.workspace = true
-chrono.workspace = true
-chrono-tz.workspace = true
 clap.workspace = true
-cron.workspace = true
 hex.workspace = true
+jiff.workspace = true
+jiff-cron.workspace = true
 metrics.workspace = true
 metrics-exporter-prometheus.workspace = true
 metrics-util.workspace = true
@@ -38,6 +39,7 @@ schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
+time.workspace = true
 subtle.workspace = true
 tokio.workspace = true
 tracing.workspace = true

@@ -81,8 +81,8 @@ pub struct ModelSummary {
     /// Per million tokens.
     pub output: Option<f64>,
     /// When its source last stated the price.
-    pub checked_at: Option<chrono::DateTime<chrono::Utc>>,
-    pub last_seen_at: chrono::DateTime<chrono::Utc>,
+    pub checked_at: Option<jiff::Timestamp>,
+    pub last_seen_at: jiff::Timestamp,
 }
 
 fn summary(p: &Published) -> ModelSummary {

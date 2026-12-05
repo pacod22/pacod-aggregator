@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::Utc;
+use jiff::Timestamp;
 use pacod_agg_catalog::ids::normalise_model_id;
 use pacod_agg_catalog::{Evidence, Modalities, Price, Properties, Rates, Tier};
 use serde::{Deserialize, Serialize};
@@ -204,7 +204,7 @@ fn price_of(item: &Value, url: &str) -> Option<Price> {
             url: Some(url.to_owned()),
             text: Some(evidence),
             method: Some("rendered_page".into()),
-            fetched_at: Some(Utc::now()),
+            fetched_at: Some(Timestamp::now()),
         }),
         ..Price::default()
     })

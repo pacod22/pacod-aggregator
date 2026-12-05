@@ -1,5 +1,6 @@
 //! The aggregator's database (PostgreSQL, database `pacod_agg`). The only SQL.
 
+pub mod db_time;
 pub mod jobs;
 pub mod models;
 pub mod pages;

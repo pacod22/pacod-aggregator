@@ -25,22 +25,27 @@ pacod-id-client = { path = "vendor/pacod-id/crates/pacod-id-client" }
 anyhow = "1"
 axum = { version = "0.8", features = ["http2", "macros"] }
 base64 = "0.22"
-chrono = { version = "0.4", features = ["serde"] }
-chrono-tz = "0.10"
 clap = { version = "4", features = ["derive", "env"] }
-cron = "0.17"
+# Five-field schedules: jiff-cron reads the expressions (cron's parser, on jiff); schedule.rs finds the
+# starts itself, to keep what cron did around changes of daylight saving time.
+jiff-cron = "0.3"
 futures-util = "0.3"
 hex = "0.4"
+# Times: Timestamp for instants, TimeZone for schedules. The bundled time zone database, so that an
+# image without /usr/share/zoneinfo reads schedules as a developer's machine does.
+jiff = { version = "0.2.46", features = ["serde", "tzdb-bundle-always"] }
 metrics = "0.24"
 metrics-exporter-prometheus = { version = "0.18", default-features = false }
 metrics-util = { version = "0.20", default-features = false }
 mimalloc = { version = "0.1", default-features = false }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "http2"] }
 ring = "0.17"
-schemars = { version = "1", features = ["chrono04", "uuid1"] }
+schemars = { version = "1", features = ["jiff02", "uuid1"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value", "preserve_order", "float_roundtrip"] }
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "json", "chrono", "migrate", "macros"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "json", "time", "migrate", "macros"] }
+# Only where sqlx reads and writes timestamptz (pacod-agg's store/db_time.rs); jiff everywhere else.
+time = "0.3"
 subtle = "2"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }

@@ -9,7 +9,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::schedule::parse_cron;
+use crate::schedule::{parse_cron, time_zone};
 
 /// How the extraction model is reached. This is not `docker-compose.standalone.yml`, which is about
 /// where the shared components come from: either mode runs on either stack.
@@ -134,7 +134,7 @@ impl Settings {
     pub fn check(&self) -> Result<(), String> {
         parse_cron(&self.schedule).map_err(|e| format!("schedule: {e}"))?;
         parse_cron(&self.scan_schedule).map_err(|e| format!("scan_schedule: {e}"))?;
-        if self.time_zone.parse::<chrono_tz::Tz>().is_err() {
+        if time_zone(&self.time_zone).is_none() {
             return Err(format!("\"{}\" is not an IANA time zone", self.time_zone));
         }
         if !(1..=1000).contains(&self.max_extractions_per_run) {
@@ -173,6 +173,18 @@ mod tests {
         bad(|s| s.extraction_context_window = 10);
         bad(|s| s.scan.min_score = -1.0);
         bad(|s| s.scan.keywords = vec![" ".into()]);
+    }
+
+    /// Time zones are IANA names, spelt as the database spells them.
+    #[test]
+    fn a_time_zone_is_an_iana_name() {
+        let with = |tz: &str| Settings { time_zone: tz.into(), ..Settings::default() }.check();
+        for good in ["UTC", "Europe/Berlin", "America/New_York", "CET", "EST", "US/Pacific", "Etc/GMT+1"] {
+            assert_eq!(with(good), Ok(()), "{good}");
+        }
+        for bad in ["", "utc", "europe/berlin", "Europe/Nowhere", "Local", "+01:00", "Europe/Berlin "] {
+            assert!(with(bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]
