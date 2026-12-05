@@ -19,7 +19,8 @@ pub async fn database() -> String {
         .await
         .unwrap_or_else(|e| panic!("the test database does not answer ({e}): run make test-services"));
     let name = format!("agg_test_{}", uuid::Uuid::new_v4().simple());
-    sqlx::query(&format!("CREATE DATABASE {name}")).execute(&admin).await.unwrap();
+    // Safe: the name is the test's own, a prefix and a UUID.
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}"))).execute(&admin).await.unwrap();
     format!("{base}/{name}")
 }
 

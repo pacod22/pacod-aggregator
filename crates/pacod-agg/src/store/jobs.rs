@@ -1,43 +1,77 @@
 //! Leases and runs of the scraper's jobs.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, Row};
 
+use super::db_time::{at, at_opt};
 use super::{Result, Store};
 
 /// What the server knows about a job.
-#[derive(Debug, Clone, Default, sqlx::FromRow)]
+#[derive(Debug, Clone, Default)]
 pub struct JobState {
     pub holder: String,
-    pub lease_until: Option<DateTime<Utc>>,
-    pub last_started_at: Option<DateTime<Utc>>,
+    pub lease_until: Option<Timestamp>,
+    pub last_started_at: Option<Timestamp>,
     pub run_requested: bool,
     /// What a pending request names; `None` asks for everything.
     pub run_scope: Option<Vec<String>>,
     pub current_run: Option<String>,
     /// When a scraper last asked for this job's lease, granted or not, and what it said.
-    pub last_polled_at: Option<DateTime<Utc>>,
+    pub last_polled_at: Option<Timestamp>,
     pub poll_status: Option<Value>,
 }
 
 /// One run of a job.
-#[derive(Debug, Clone, Serialize, sqlx::FromRow, JsonSchema)]
+#[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct JobRun {
     pub id: String,
     pub job: String,
     /// `schedule`, `manual`, `page` (a page was confirmed or asked to be checked) or `retry` (the
     /// run before was left open).
     pub trigger: String,
-    pub started_at: DateTime<Utc>,
-    pub finished_at: Option<DateTime<Utc>>,
+    pub started_at: Timestamp,
+    pub finished_at: Option<Timestamp>,
     /// Absent while the run is in progress.
     pub ok: Option<bool>,
     pub message: String,
     pub result: Value,
     /// What the run covers, by id: the pages of a check, the vendors of a scan.
     pub covers: Vec<String>,
+}
+
+impl FromRow<'_, PgRow> for JobState {
+    fn from_row(row: &PgRow) -> sqlx::Result<Self> {
+        Ok(Self {
+            holder: row.try_get("holder")?,
+            lease_until: at_opt(row, "lease_until")?,
+            last_started_at: at_opt(row, "last_started_at")?,
+            run_requested: row.try_get("run_requested")?,
+            run_scope: row.try_get("run_scope")?,
+            current_run: row.try_get("current_run")?,
+            last_polled_at: at_opt(row, "last_polled_at")?,
+            poll_status: row.try_get("poll_status")?,
+        })
+    }
+}
+
+impl FromRow<'_, PgRow> for JobRun {
+    fn from_row(row: &PgRow) -> sqlx::Result<Self> {
+        Ok(Self {
+            id: row.try_get("id")?,
+            job: row.try_get("job")?,
+            trigger: row.try_get("trigger")?,
+            started_at: at(row, "started_at")?,
+            finished_at: at_opt(row, "finished_at")?,
+            ok: row.try_get("ok")?,
+            message: row.try_get("message")?,
+            result: row.try_get("result")?,
+            covers: row.try_get("covers")?,
+        })
+    }
 }
 
 impl Store {

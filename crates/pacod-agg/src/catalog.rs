@@ -1,7 +1,7 @@
 //! The catalogue as the server publishes it (`pacod.catalog/v1`), from what the vendors settled
 //! into. A gateway reads it with the same crate this writes it with.
 
-use chrono::Utc;
+use jiff::Timestamp;
 use pacod_agg_catalog::{Catalog, Evidence, Model, Price, SCHEMA_V1, Source, SourceKind, Vendor as CatalogVendor};
 use serde_json::Value;
 
@@ -77,7 +77,7 @@ pub async fn catalog(store: &Store, vendors: Option<&[String]>, url: Option<Stri
     let models = store.published(vendors).await?;
     Ok(Catalog {
         schema: SCHEMA_V1.to_owned(),
-        generated_at: Some(Utc::now()),
+        generated_at: Some(Timestamp::now()),
         source: Source { kind: SourceKind::PacodAggregator, url, version: Some(env!("CARGO_PKG_VERSION").to_owned()) },
         vendors: vendors_out,
         models: models.iter().map(model_of).collect(),

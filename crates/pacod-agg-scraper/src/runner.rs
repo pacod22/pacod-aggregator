@@ -132,8 +132,14 @@ impl Server {
         message: String,
         result: Value,
     ) -> anyhow::Result<()> {
-        let report =
-            JobResult { run_id: run_id.into(), job: job.into(), finished_at: chrono::Utc::now(), ok, message, result };
+        let report = JobResult {
+            run_id: run_id.into(),
+            job: job.into(),
+            finished_at: jiff::Timestamp::now(),
+            ok,
+            message,
+            result,
+        };
         let _: Value = self.post(&format!("/{run_id}/result"), &report).await?;
         Ok(())
     }

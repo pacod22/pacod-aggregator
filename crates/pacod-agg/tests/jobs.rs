@@ -150,7 +150,7 @@ async fn a_heartbeat_counts_as_the_scraper_being_seen() {
     let run_id = lease(&s, "check", "scraper-1").await["run_id"].as_str().unwrap().to_owned();
     let seen = async || {
         let (_, status) = s.api("GET", "/status", None).await;
-        status["scraper"]["last_seen_at"].as_str().unwrap().parse::<chrono::DateTime<chrono::Utc>>().unwrap()
+        status["scraper"]["last_seen_at"].as_str().unwrap().parse::<jiff::Timestamp>().unwrap()
     };
     let before = seen().await;
     s.internal(&format!("/{run_id}/heartbeat"), json!({ "holder": "scraper-1", "ttl_seconds": 120 })).await;

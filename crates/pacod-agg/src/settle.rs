@@ -20,7 +20,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use pacod_agg_catalog::ids::{model_slug, normalise_model_id};
 use pacod_agg_catalog::{ModelKind, Parameter, Price, Properties, Provenance};
 use pacod_agg_jobs::extraction::{PageExtraction, PageModel};
@@ -57,7 +57,7 @@ struct Merged {
     properties: Properties,
     parameters: BTreeMap<String, Parameter>,
     /// The price, with when its page was last read as it should.
-    price: Option<(Price, DateTime<Utc>)>,
+    price: Option<(Price, Timestamp)>,
     provenance: BTreeMap<String, Provenance>,
 }
 
@@ -81,7 +81,7 @@ impl Merged {
     }
 
     /// What a page adds to what the pages before it said.
-    fn add(&mut self, m: &PageModel, stated_by_vendor: bool, page: &Page, method: &str, read_at: DateTime<Utc>) {
+    fn add(&mut self, m: &PageModel, stated_by_vendor: bool, page: &Page, method: &str, read_at: Timestamp) {
         let stated = stated_by_vendor && m.api_id_stated;
         // The id a vendor states goes before a name, or another page's spelling.
         if self.api_id.is_empty() || (stated && !self.confirmed) {
@@ -115,7 +115,7 @@ impl Merged {
     }
 }
 
-fn provenance(page: &Page, method: &str, read_at: DateTime<Utc>) -> Provenance {
+fn provenance(page: &Page, method: &str, read_at: Timestamp) -> Provenance {
     Provenance { method: Some(method.to_owned()), url: Some(page.url.clone()), checked_at: Some(read_at) }
 }
 

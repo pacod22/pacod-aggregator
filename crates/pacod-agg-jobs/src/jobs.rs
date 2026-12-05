@@ -2,7 +2,7 @@
 //! server hands out a lease so that one scraper runs a job, and it decides what a run covers and
 //! what happens with what is found.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// The header the internal token travels in.
@@ -202,7 +202,7 @@ pub struct RootStatus {
 pub struct JobResult {
     pub run_id: String,
     pub job: String,
-    pub finished_at: DateTime<Utc>,
+    pub finished_at: Timestamp,
     pub ok: bool,
     #[serde(default)]
     pub message: String,

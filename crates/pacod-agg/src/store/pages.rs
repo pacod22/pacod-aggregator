@@ -2,15 +2,18 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, Row};
 
+use super::db_time::{at, at_opt};
 use super::{Result, Store, new_id};
 
 /// A page of a vendor's, or a machine-readable list.
-#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Page {
     pub id: String,
     pub vendor_id: String,
@@ -34,9 +37,9 @@ pub struct Page {
     /// The page this one replaces, where the scan found that a page moved here.
     pub moved_from: Option<String>,
     pub decided_by: Option<String>,
-    pub decided_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub decided_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 /// A page as an administrator adds or changes it. Its status changes through confirm and dismiss;
@@ -75,17 +78,17 @@ pub struct NewPage {
 }
 
 /// What the last check found out about a page.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, sqlx::FromRow, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct PageState {
     #[serde(skip)]
     pub page_id: String,
-    pub last_checked_at: Option<DateTime<Utc>>,
+    pub last_checked_at: Option<Timestamp>,
     /// When the page last answered and read as it should.
-    pub last_ok_at: Option<DateTime<Utc>>,
+    pub last_ok_at: Option<Timestamp>,
     /// When the page last read differently from the time before.
-    pub last_changed_at: Option<DateTime<Utc>>,
+    pub last_changed_at: Option<Timestamp>,
     /// When the extraction model last read it.
-    pub last_read_at: Option<DateTime<Utc>>,
+    pub last_read_at: Option<Timestamp>,
     #[serde(skip)]
     pub content_hash: String,
     pub http_status: Option<i32>,
@@ -139,6 +142,52 @@ fn saved(result: Result<Page>) -> Result<Saved> {
             Some(d) if d.is_foreign_key_violation() => Ok(Saved::NoVendor),
             _ => Err(e),
         },
+    }
+}
+
+impl FromRow<'_, PgRow> for Page {
+    fn from_row(row: &PgRow) -> sqlx::Result<Self> {
+        Ok(Self {
+            id: row.try_get("id")?,
+            vendor_id: row.try_get("vendor_id")?,
+            url: row.try_get("url")?,
+            kind: row.try_get("kind")?,
+            format: row.try_get("format")?,
+            status: row.try_get("status")?,
+            found_by: row.try_get("found_by")?,
+            priority: row.try_get("priority")?,
+            notes: row.try_get("notes")?,
+            title: row.try_get("title")?,
+            score: row.try_get("score")?,
+            moved_from: row.try_get("moved_from")?,
+            decided_by: row.try_get("decided_by")?,
+            decided_at: at_opt(row, "decided_at")?,
+            created_at: at(row, "created_at")?,
+            updated_at: at(row, "updated_at")?,
+        })
+    }
+}
+
+impl FromRow<'_, PgRow> for PageState {
+    fn from_row(row: &PgRow) -> sqlx::Result<Self> {
+        Ok(Self {
+            page_id: row.try_get("page_id")?,
+            last_checked_at: at_opt(row, "last_checked_at")?,
+            last_ok_at: at_opt(row, "last_ok_at")?,
+            last_changed_at: at_opt(row, "last_changed_at")?,
+            last_read_at: at_opt(row, "last_read_at")?,
+            content_hash: row.try_get("content_hash")?,
+            http_status: row.try_get("http_status")?,
+            final_url: row.try_get("final_url")?,
+            outcome: row.try_get("outcome")?,
+            message: row.try_get("message")?,
+            consecutive_failures: row.try_get("consecutive_failures")?,
+            flag: row.try_get("flag")?,
+            moved_to: row.try_get("moved_to")?,
+            check_requested: row.try_get("check_requested")?,
+            force_read: row.try_get("force_read")?,
+            extraction: row.try_get("extraction")?,
+        })
     }
 }
 
