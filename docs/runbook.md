@@ -63,7 +63,10 @@ The aggregator's own stack also needs `POSTGRES_PASSWORD`, `PID_DB_PASSWORD`, `P
    structured output, as `AGG_LLM_MODEL` or `AGG_GW_MODEL`, or on **Settings**. Without one, pages
    are fetched but not read.
 8. On **Vendors**, mark a vendor complete once its pages list all its models. Gateways retire
-   models only for a complete vendor.
+   models only for a complete vendor. The two clouds with gateway presets, `google-vertex` and
+   `azure` (Azure OpenAI), have prices of their own from LiteLLM's list. For Azure these are the
+   Global Standard deployments' prices: a Data Zone or Regional deployment costs more, and the
+   gateway prices it by hand.
 9. For a gateway, make a service account with `agg.consumer` at pacod-id, and
    [integration.md](integration.md) section 2 says the rest.
 
