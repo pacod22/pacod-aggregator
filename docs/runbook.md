@@ -57,7 +57,8 @@ The aggregator's own stack also needs `POSTGRES_PASSWORD`, `PID_DB_PASSWORD`, `P
 4. Sign in at `AGG_SITE` as `ID_ADMIN_EMAIL`.
 5. The server starts with a list of vendors, and scans their sites at once. That takes minutes.
 6. On **Pages**, confirm the pages that list models and prices, and dismiss the others. Until
-   then only the OpenRouter and LiteLLM lists are read.
+   then only the OpenRouter and LiteLLM lists are read. A confirmed page's price goes before the
+   lists', and a rate it leaves out, such as a price per web search, is kept from a list.
 7. Set the endpoint that reads the pages: `AGG_LLM_URL` and `AGG_LLM_KEY` for a provider's own,
    `AGG_GW_URL` and `AGG_GW_KEY` for a pacod-gw, or both (section 13). Name a chat model with
    structured output, as `AGG_LLM_MODEL` or `AGG_GW_MODEL`, or on **Settings**. Without one, pages

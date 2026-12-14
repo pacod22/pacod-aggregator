@@ -89,7 +89,7 @@ generated from `docs/openapi.json`, and `ui/src/lib/authz.generated.ts` from `au
 | A failed page takes nothing away. A model is gone only when every page of its vendor was read and none names it. | A page that is down for a day must not retire models. |
 | A vendor is `complete` only when an administrator says its pages list everything, and every one was read at its last check. | Gateways retire models on this flag alone. |
 | `api_id_confirmed` comes from a vendor's own page alone. | A list holds every model anyone ever priced; those are not proposed to gateways. |
-| Pages are taken by priority: the first page that states a value wins. | A vendor's own page goes before a list. |
+| Pages are taken by priority: the first page that states a value wins. A price from a vendor's page takes the rates it leaves out from the lists, each named in `provenance`, and no variant or tier. | A vendor's own page goes before a list, and a list's rate is better than none. |
 
 ## 6. Where the code came from
 
