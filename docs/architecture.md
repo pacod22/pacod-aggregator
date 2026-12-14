@@ -48,7 +48,9 @@ vendor sites <-- proxy (in agg-scraper) <-- agg-browser
 2. It fetches each feed, and renders each page in the browser.
 3. A page that reads as before is reported as unchanged: no model is called, and its prices are
    confirmed. A changed page goes to the server as a reading.
-4. The server cuts a long page into parts, and the extraction model reads them.
+4. The server cuts a long page into parts, and the extraction model reads them for the prices of
+   using each model. Fine-tuning's, for training a model or running a fine-tuned one, are left out:
+   a page may list them under the base model's name.
 5. When a vendor's pages are done, the server settles them (section 5) and writes prices as new
    versions, and every change to the `changes` table.
 6. Gateways ask `/v1/catalog`. The answer carries an ETag over its content, so an unchanged

@@ -321,7 +321,9 @@ fn extraction_prompt(
          states them: \"peak\" for the hours the normal rates apply or \"off_peak\" for the discounted ones, each \
          with weekdays (1 is Monday, 7 is Sunday), spans \"HH:MM-HH:MM\" in the page's time zone, and that zone's \
          offset from UTC with its sign as utc_offset (\"+08:00\" for Beijing time, \"+00:00\" for UTC). Do not \
-         convert the hours. Use an empty list for tiers and null for off_peak when the page has none.\n\
+         convert the hours. Use an empty list for tiers and null for off_peak when the page has none. Leave out \
+         fine-tuning: the prices of training a model and of running a fine-tuned one, which a page may list under \
+         the base model's name. A model the page names only for fine-tuning is not listed.\n\
          Properties: context_window is the most tokens the model takes in one request, max_output_tokens the most it \
          writes in one answer; input_modalities and output_modalities use the words text, image, document, audio, \
          video, embedding and ranking; vision is whether it takes images, tools whether it calls functions, \
@@ -484,6 +486,16 @@ mod tests {
         let openai = extraction_prompt("OpenAI", vendor_guidance("openai"), "gpt-4o", "text", (1, 1));
         assert!(!openai.contains("Global"), "{openai}");
         assert!(openai.contains("answers.\nUse null for anything"), "{openai}");
+    }
+
+    #[test]
+    fn every_vendors_pages_are_read_without_fine_tuning_prices() {
+        for (vendor, id) in [("OpenAI", "openai"), ("Microsoft (Azure OpenAI)", "azure"), ("Mistral AI", "mistral")] {
+            let prompt = extraction_prompt(vendor, vendor_guidance(id), "gpt-4.1", "text", (1, 1));
+            assert!(prompt.contains("Leave out fine-tuning: the prices of training a model"), "{prompt}");
+            assert!(prompt.contains("A model the page names only for fine-tuning is not listed."), "{prompt}");
+            assert!(prompt.find("Leave out fine-tuning").unwrap() < prompt.find("--- page ---").unwrap(), "{prompt}");
+        }
     }
 
     #[test]
