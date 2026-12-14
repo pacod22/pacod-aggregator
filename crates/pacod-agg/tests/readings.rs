@@ -375,6 +375,61 @@ async fn only_a_vendors_own_page_confirms_an_id() {
     assert!(model(&catalog(&s).await, "gpt-a").api_id_confirmed);
 }
 
+/// The names a model goes by in the catalogue, sorted.
+fn names(c: &Catalog, api_id: &str) -> Vec<String> {
+    let m = model(c, api_id);
+    let mut all: Vec<String> = std::iter::once(m.api_id.clone()).chain(m.aliases.iter().cloned()).collect();
+    all.sort();
+    all
+}
+
+#[tokio::test]
+async fn a_model_the_vendors_page_renames_keeps_every_name_it_had() {
+    let (s, llm) = server(|_| {}).await;
+    let feed = json!({ "vendor_id": "openai", "url": "https://lists.example/models.json", "kind": "feed",
+                       "format": "litellm", "priority": 100 });
+    let (_, feed) = s.api("POST", "/pages", Some(feed)).await;
+    let feed = feed["id"].as_str().unwrap().to_owned();
+    let page = s.add_page("openai", "https://openai.example/pricing").await;
+    let from_list = json!([{ "model": "gpt-a", "aliases": ["gpt-a-2026-01-01"], "api_id_stated": false,
+                             "price": { "currency": "USD", "rates": { "input": 2.0, "output": 8.0 } } }]);
+    let both = vec!["gpt-a".to_owned(), "gpt-a-2026-01-01".to_owned()];
+
+    llm.answer(json!([]));
+    let id = run(&s).await;
+    read(&s, &id, listed(&feed, "f1", from_list.clone())).await;
+    read(&s, &id, changed(&page, "h1")).await;
+    finish(&s, &id).await;
+    assert_eq!(names(&catalog(&s).await, "gpt-a"), both);
+
+    // The vendor's page states the snapshot's id: it becomes the id, and the list's stays a name.
+    llm.answer(json!([{ "model": "gpt-a-2026-01-01", "api_id_stated": true, "currency": "usd", "input": 3.0,
+                        "output": 12.0, "evidence": "gpt-a-2026-01-01 | $3.00 | $12.00" }]));
+    let id = check_again(&s).await;
+    read(&s, &id, listed(&feed, "f1", from_list.clone())).await;
+    read(&s, &id, changed(&page, "h2")).await;
+    finish(&s, &id).await;
+    let c = catalog(&s).await;
+    assert!(model(&c, "gpt-a-2026-01-01").api_id_confirmed);
+    assert_eq!(names(&c, "gpt-a-2026-01-01"), both);
+
+    // A release before this one dropped the former id; the next settling brings it back. The
+    // page no longer names the model: the stated id stays, the list's price and name return.
+    sqlx::query("UPDATE models SET aliases = '{}' WHERE api_id = 'gpt-a-2026-01-01'")
+        .execute(s.store.pool())
+        .await
+        .unwrap();
+    llm.answer(json!([]));
+    let id = check_again(&s).await;
+    read(&s, &id, listed(&feed, "f1", from_list)).await;
+    read(&s, &id, changed(&page, "h3")).await;
+    finish(&s, &id).await;
+    let c = catalog(&s).await;
+    assert_eq!(names(&c, "gpt-a-2026-01-01"), both);
+    let rates = &model(&c, "gpt-a-2026-01-01").price.as_ref().unwrap().rates;
+    assert_eq!((rates.input, rates.output), (Some(2.0), Some(8.0)));
+}
+
 #[tokio::test]
 async fn pages_go_by_priority_and_a_list_fills_the_gaps() {
     let (s, llm) = server(|_| {}).await;

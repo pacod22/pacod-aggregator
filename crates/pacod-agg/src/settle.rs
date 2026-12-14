@@ -17,6 +17,8 @@
 //!   and every one of them was read at its last check.
 //! - `api_id_confirmed` comes from a vendor's own page alone. A list holds every model anyone ever
 //!   priced, so what is known from a list alone is not proposed to gateways.
+//! - A model keeps every name it went by. When a vendor's page states another id, the one it had
+//!   becomes an alias, and so does the pages' id for a model whose stated id is kept.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -313,10 +315,15 @@ pub async fn settle_vendor(st: &AppState, vendor_id: &str, run_id: Option<&str>)
         };
         let detail = changes.iter().map(|(f, ..)| f.as_str()).collect::<Vec<_>>().join(", ");
         out.push(Settled { model: m.api_id.clone(), outcome: outcome.to_owned(), detail });
+        // Every name the model went by stays one: the id it had, when a vendor's page states another,
+        // and the id the pages give it, when a stated id is kept instead.
         let mut aliases: BTreeSet<String> = m.aliases.iter().cloned().collect();
         aliases.extend(row.iter().flat_map(|r| r.aliases.iter().cloned()));
+        aliases.extend(row.map(|r| r.api_id.clone()));
+        aliases.insert(m.api_id.clone());
         let api_id = keep_id.map_or(m.api_id.clone(), |r| r.api_id.clone());
-        aliases.remove(&api_id);
+        let own = normalise_model_id(&api_id);
+        aliases.retain(|a| normalise_model_id(a) != own);
         writes.push(ModelWrite {
             id: row.map(|r| r.id.clone()),
             key: keep_id.map_or(key, |r| r.key.clone()),
