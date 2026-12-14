@@ -4,7 +4,10 @@
 //! every active page: settling after each page would publish a mix of new and old readings, and a
 //! page that did not change or could not be read this time still says what it said. Pages are
 //! taken by priority: the first page that states a price or a property wins, so that a vendor's
-//! own page goes before a list.
+//! own page goes before a list. A price from a vendor's page takes the rates it leaves out (a
+//! price per web search, a long prompt's cache writes) from the pages after it, in its currency
+//! and for what it prices: its own rates, a variant it names, a tier from the same number of
+//! tokens. A list adds no variant or tier to it, and one list's price is not mixed with another's.
 //!
 //! What a consumer relies on:
 //!
@@ -19,12 +22,14 @@
 //!   priced, so what is known from a list alone is not proposed to gateways.
 //! - A model keeps every name it went by. When a vendor's page states another id, the one it had
 //!   becomes an alias, and so does the pages' id for a model whose stated id is kept.
+//! - `provenance["price"]` names the page the price is from, and a rate a list gave it has its own
+//!   entry, by where it is in the price: `price.rates.per_server_tool_call`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use jiff::Timestamp;
 use pacod_agg_catalog::ids::{model_slug, normalise_model_id};
-use pacod_agg_catalog::{ModelKind, Parameter, Price, Properties, Provenance};
+use pacod_agg_catalog::{ModelKind, Parameter, Price, Properties, Provenance, Rates};
 use pacod_agg_jobs::extraction::{PageExtraction, PageModel};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -60,6 +65,8 @@ struct Merged {
     parameters: BTreeMap<String, Parameter>,
     /// The price, with when its page was last read as it should.
     price: Option<(Price, Timestamp)>,
+    /// Whether the price is from a vendor's own page, which the pages after it may fill.
+    price_by_vendor: bool,
     provenance: BTreeMap<String, Provenance>,
 }
 
@@ -108,12 +115,77 @@ impl Merged {
         for (name, p) in &m.parameters {
             self.parameters.entry(name.clone()).or_insert_with(|| p.clone());
         }
-        if self.price.is_none()
-            && let Some(p) = m.price.as_ref().filter(|p| valid_price(p))
-        {
-            self.price = Some((p.clone(), read_at));
-            self.provenance.insert("price".into(), provenance(page, method, read_at));
+        let Some(p) = m.price.as_ref().filter(|p| valid_price(p)) else { return };
+        match &mut self.price {
+            None => {
+                self.price = Some((p.clone(), read_at));
+                self.price_by_vendor = stated_by_vendor;
+                self.provenance.insert("price".into(), provenance(page, method, read_at));
+            }
+            // A vendor's page goes first, and a rate it leaves out, a list may give. One list's price
+            // is not mixed with another's.
+            Some((own, _)) if self.price_by_vendor => {
+                for at in fill_price(own, p) {
+                    self.provenance.insert(format!("price.{at}"), provenance(page, method, read_at));
+                }
+            }
+            Some(_) => {}
         }
+    }
+}
+
+/// Fills the rates `own` leaves out from `other`, where `other` prices the same thing: its own
+/// rates, a variant `own` names, a tier from the same number of tokens. A variant or a tier `own`
+/// has not, and a price in another currency, stay out. Gives where each rate went
+/// (`rates.per_server_tool_call`, `tiers.200000.cache_write_5m`).
+fn fill_price(own: &mut Price, other: &Price) -> Vec<String> {
+    let mut filled = Vec::new();
+    if !own.currency.eq_ignore_ascii_case(&other.currency) {
+        return filled;
+    }
+    fill_rates(&mut own.rates, &other.rates, "rates", &mut filled);
+    fill_variants(&mut own.variants, &other.variants, "variants", &mut filled);
+    for tier in &mut own.tiers {
+        let Some(theirs) = other.tiers.iter().find(|t| t.above_input_tokens == tier.above_input_tokens) else {
+            continue;
+        };
+        let at = format!("tiers.{}", tier.above_input_tokens);
+        fill_rates(&mut tier.rates, &theirs.rates, &at, &mut filled);
+        fill_variants(&mut tier.variants, &theirs.variants, &format!("{at}.variants"), &mut filled);
+    }
+    filled
+}
+
+fn fill_variants(
+    own: &mut BTreeMap<String, Rates>,
+    other: &BTreeMap<String, Rates>,
+    at: &str,
+    filled: &mut Vec<String>,
+) {
+    for (name, rates) in own.iter_mut() {
+        if let Some(theirs) = other.get(name) {
+            fill_rates(rates, theirs, &format!("{at}.{name}"), filled);
+        }
+    }
+}
+
+/// Fills each rate `own` leaves out, by name, so that a rate the catalogue gains is filled too.
+fn fill_rates(own: &mut Rates, other: &Rates, at: &str, filled: &mut Vec<String>) {
+    let (Ok(Value::Object(mut mine)), Ok(Value::Object(theirs))) =
+        (serde_json::to_value(&*own), serde_json::to_value(other))
+    else {
+        return;
+    };
+    let mut names = Vec::new();
+    for (name, value) in theirs {
+        if !value.is_null() && !mine.contains_key(&name) {
+            names.push(format!("{at}.{name}"));
+            mine.insert(name, value);
+        }
+    }
+    if let Ok(rates) = serde_json::from_value(Value::Object(mine)) {
+        *own = rates;
+        filled.extend(names);
     }
 }
 
@@ -364,7 +436,7 @@ fn stored(v: &impl Serialize) -> ApiResult<Value> {
 
 #[cfg(test)]
 mod tests {
-    use pacod_agg_catalog::{Modalities, Rates};
+    use pacod_agg_catalog::Modalities;
 
     use super::*;
 
@@ -422,5 +494,24 @@ mod tests {
         let image = price(Rates { per_image: Some(0.04), ..Rates::default() });
         assert_eq!(infer_kind(&Properties::default(), Some(&image)), Some(ModelKind::Image));
         assert_eq!(infer_kind(&Properties::default(), None), None);
+    }
+
+    #[test]
+    fn a_price_takes_every_rate_it_leaves_out_in_its_own_currency() {
+        let every: Map<String, Value> =
+            Rates::default().named().iter().map(|(name, _)| ((*name).into(), json!(0.5))).collect();
+        let every: Rates = serde_json::from_value(Value::Object(every)).unwrap();
+        let other = Price { rates: every.clone(), ..Price::default() };
+        let mut own = Price { rates: Rates { input: Some(2.0), ..Rates::default() }, ..Price::default() };
+
+        let filled = fill_price(&mut own, &other);
+        assert_eq!(own.rates, Rates { input: Some(2.0), ..every });
+        assert_eq!(filled.len(), Rates::default().named().len() - 1, "{filled:?}");
+        assert!(filled.contains(&"rates.per_server_tool_call".to_owned()), "{filled:?}");
+
+        let mut own =
+            Price { currency: "EUR".into(), rates: Rates { input: Some(2.0), ..Rates::default() }, ..Price::default() };
+        assert!(fill_price(&mut own, &other).is_empty(), "a rate in another currency is another figure");
+        assert_eq!(own.rates, Rates { input: Some(2.0), ..Rates::default() });
     }
 }

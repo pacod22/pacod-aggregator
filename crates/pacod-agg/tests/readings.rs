@@ -464,6 +464,62 @@ async fn pages_go_by_priority_and_a_list_fills_the_gaps() {
 }
 
 #[tokio::test]
+async fn a_vendors_price_keeps_the_rates_only_a_list_gives() {
+    let (s, llm) = server(|_| {}).await;
+    let feed = json!({ "vendor_id": "openai", "url": "https://lists.example/models.json", "kind": "feed",
+                       "format": "litellm", "priority": 100 });
+    let (_, feed) = s.api("POST", "/pages", Some(feed)).await;
+    let feed = feed["id"].as_str().unwrap().to_owned();
+    let page = s.add_page("openai", "https://openai.example/pricing").await;
+    llm.answer(json!([
+        { "model": "gpt-a", "api_id_stated": true, "currency": "usd", "input": 2.0, "output": 10.0,
+          "variants": { "batch": { "input": 1.0, "output": 5.0 } },
+          "tiers": [{ "above_input_tokens": 200000, "input": 4.0, "output": 15.0 }] },
+        { "model": "gpt-b", "api_id_stated": true, "currency": "eur", "input": 2.0, "output": 10.0 },
+    ]));
+    let list = json!([
+        { "model": "gpt-a", "price": {
+            "rates": { "input": 9.0, "output": 9.0, "cache_read": 0.9, "per_server_tool_call": 0.01 },
+            "variants": { "batch": { "input": 9.0, "cache_read": 0.45 }, "priority": { "input": 18.0 } },
+            "tiers": [{ "above_input_tokens": 200000, "input": 9.0, "cache_write_5m": 5.0 },
+                      { "above_input_tokens": 1000000, "input": 20.0 }] } },
+        { "model": "gpt-b", "price": { "rates": { "input": 9.0, "per_server_tool_call": 0.01 } } },
+    ]);
+    let id = run(&s).await;
+    read(&s, &id, listed(&feed, "f1", list)).await;
+    read(&s, &id, changed(&page, "h1")).await;
+    finish(&s, &id).await;
+
+    let c = catalog(&s).await;
+    let a = model(&c, "gpt-a");
+    let price = a.price.as_ref().unwrap();
+    let r = &price.rates;
+    assert_eq!((r.input, r.output), (Some(2.0), Some(10.0)), "what the vendor's page states goes first");
+    assert_eq!((r.cache_read, r.per_server_tool_call), (Some(0.9), Some(0.01)), "what it leaves out, a list gives");
+    assert_eq!(price.variants.keys().collect::<Vec<_>>(), ["batch"], "a list adds no variant the page does not give");
+    let batch = &price.variants["batch"];
+    assert_eq!((batch.input, batch.output, batch.cache_read), (Some(1.0), Some(5.0), Some(0.45)));
+    assert_eq!(price.tiers.len(), 1, "nor a tier: {:?}", price.tiers);
+    let tier = &price.tiers[0].rates;
+    assert_eq!((tier.input, tier.output, tier.cache_write_5m), (Some(4.0), Some(15.0), Some(5.0)));
+    assert_eq!(a.provenance["price"].method.as_deref(), Some("rendered_page"));
+    let filled = &a.provenance["price.rates.per_server_tool_call"];
+    assert_eq!(filled.url.as_deref(), Some("https://lists.example/models.json"), "{:?}", a.provenance);
+    assert!(a.provenance.contains_key("price.tiers.200000.cache_write_5m"), "{:?}", a.provenance);
+
+    let b = model(&c, "gpt-b").price.as_ref().unwrap();
+    assert_eq!((b.currency.as_str(), b.rates.input), ("EUR", Some(2.0)));
+    assert_eq!(b.rates.per_server_tool_call, None, "a rate in another currency is not taken");
+
+    // Read again as they were, the price is the same and no new version is written.
+    let id = check_again(&s).await;
+    read(&s, &id, unchanged(&feed)).await;
+    let r = read(&s, &id, unchanged(&page)).await;
+    assert!(r["settled"].as_array().unwrap().iter().all(|m| m["outcome"] == "unchanged"), "{r}");
+    finish(&s, &id).await;
+}
+
+#[tokio::test]
 async fn openrouters_prices_apply_only_for_the_vendors_allowed() {
     let (s, _llm) = server(|_| {}).await;
     let feed = json!({ "vendor_id": "openai", "url": "https://openrouter.example/models", "kind": "feed",
