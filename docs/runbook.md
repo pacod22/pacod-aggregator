@@ -170,7 +170,7 @@ them, nor the price history.
 | A run fails with `N of M pages did not reach the server` | The scraper read them, but the server did not take its reports, and the message holds the first error. A vendor is published only when all its pages arrived, so its data stays as it was. Check `docker logs pacod-aggregator` and PostgreSQL's disk, then **Check now** on **Runs**. The next run otherwise waits for the schedule. |
 | A page always fails | The vendor may refuse the scraper. The last check's message on **Pages** says what it answered. |
 | Every page fails with `the extraction model answered 400` | The message holds the endpoint's reason. Usually it is the name of the limit, `AGG_LLM_MAX_TOKENS_FIELD`, or a model without structured output. See section 13. |
-| A page fails with `did not answer with a JSON object` | The model may have run out of room. See section 13. |
+| A page fails with `did not answer with a JSON object` | The brackets say why. `it reached the limit` means the model ran out of room, its reasoning counted: see section 13. `finish_reason content_filter` is the provider's filter, and `the model refused` the model itself: try another model. |
 | Pages are not read after a switch of the mode | **Overview** names what is missing. A mode never falls back to the other, so set its endpoint or model, or choose the other mode. |
 | **Settings** says the gateway's list could not be read | The message holds the reason. `AGG_GW_URL` must be the gateway's address with its `/v1`, and `AGG_GW_KEY` a key it takes. The saved model stays as it is. |
 | In gateway mode every page fails with `the extraction model answered 403`, or the list with 403 | `AGG_GW_AGENT` names an agent the key is not bound to at the gateway. Set the key's agent, or leave it empty, and recreate the server. |
@@ -283,8 +283,9 @@ Two things change in standalone mode:
   limit at the provider.
 - **Long answers.** One call may write 16,000 tokens. On OpenAI's reasoning models that limit covers
   the reasoning and the answer together, so a model can use it up before it finishes. The page then
-  fails with `the extraction model did not answer with a JSON object`. Try a model that reasons
-  less, or a **Context window** on **Settings** under 64,000, which gives each call less to read.
+  fails with `the extraction model did not answer with a JSON object`, and the brackets say `it
+  reached the limit` and how many of the tokens were reasoning. Try a model that reasons less, or a
+  **Context window** on **Settings** under 64,000, which gives each call less to read.
 
 In the full stack, pacod-stack always sets gateway mode's variables, to the gateway and the
 aggregator's key there. To offer standalone mode as well, set `AGG_LLM_URL`, `AGG_LLM_MODEL` and

@@ -27,6 +27,8 @@ type Headers = Vec<(String, String)>;
 #[derive(Clone, Default)]
 struct Llm {
     replies: Arc<Mutex<Vec<(u16, Value)>>>,
+    /// Whole answers of the endpoint, sent before any reply above.
+    bodies: Arc<Mutex<Vec<Value>>>,
     calls: Arc<Mutex<Vec<(Value, String)>>>,
     /// The headers of each call that name something to a gateway (`x-gw-*`), by name.
     gateway_headers: Arc<Mutex<Vec<Headers>>>,
@@ -42,6 +44,10 @@ async fn completions(State(llm): State<Llm>, headers: HeaderMap, body: String) -
         .collect();
     named.sort();
     llm.gateway_headers.lock().unwrap().push(named);
+    let whole = llm.bodies.lock().unwrap().pop();
+    if let Some(body) = whole {
+        return (StatusCode::OK, axum::Json(body));
+    }
     let mut replies = llm.replies.lock().unwrap();
     let (status, answer) = if replies.is_empty() { (200, json!({ "models": [] })) } else { replies.remove(0) };
     let content = answer.to_string();
@@ -53,6 +59,14 @@ async fn completions(State(llm): State<Llm>, headers: HeaderMap, body: String) -
 impl Llm {
     fn answer(&self, models: Value) {
         self.replies.lock().unwrap().push((200, json!({ "models": models })));
+    }
+
+    /// An answer cut short: the limit spent on reasoning, and no text.
+    fn cut_short(&self) {
+        self.bodies.lock().unwrap().push(json!({
+            "choices": [{ "finish_reason": "length", "message": { "role": "assistant", "content": "" } }],
+            "usage": { "completion_tokens": 16000, "completion_tokens_details": { "reasoning_tokens": 16000 } }
+        }));
     }
 
     fn fail(&self, status: u16) {
@@ -529,6 +543,26 @@ async fn an_extraction_that_fails_is_read_again() {
     assert_eq!(read(&s, &id, changed(&page, "h1")).await["outcome"], "read");
     finish(&s, &id).await;
     assert!(catalog(&s).await.models.iter().any(|m| m.api_id == "gpt-a"));
+}
+
+#[tokio::test]
+async fn an_answer_cut_short_says_so_and_is_read_again() {
+    let (s, llm) = server(|_| {}).await;
+    let page = s.add_page("openai", "https://openai.example/pricing").await;
+    llm.cut_short();
+    let id = run(&s).await;
+    let r = read(&s, &id, changed(&page, "h1")).await;
+    assert_eq!(r["outcome"], "failed", "{r}");
+    assert_eq!(
+        r["message"],
+        "the extraction model did not answer with a JSON object holding \"models\" (it reached the limit of 16000 \
+         tokens; 16000 tokens written, 16000 of them reasoning; 0 characters of text)",
+        "{r}"
+    );
+    finish(&s, &id).await;
+    assert_eq!(s.api("POST", "/runs/check", None).await.0, 202);
+    let (_, l) = s.internal("/lease", json!({ "job": "check", "holder": "scraper-1", "ttl_seconds": 120 })).await;
+    assert_eq!(l["work"]["pages"][0]["force"], true, "{l}");
 }
 
 #[tokio::test]

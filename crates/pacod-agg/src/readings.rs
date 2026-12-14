@@ -372,10 +372,34 @@ async fn call_extraction(st: &AppState, settings: &Settings, run_id: &str, promp
         return Err(format!("the extraction model answered {status}: {said}"));
     }
     let text = answer["choices"][0]["message"]["content"].as_str().unwrap_or_default();
-    json_in(text)
-        .map(models_as_list)
-        .filter(|v| v["models"].is_array())
-        .ok_or_else(|| "the extraction model did not answer with a JSON object holding \"models\"".into())
+    json_in(text).map(models_as_list).filter(|v| v["models"].is_array()).ok_or_else(|| {
+        format!("the extraction model did not answer with a JSON object holding \"models\" ({})", answer_facts(&answer))
+    })
+}
+
+/// What an answer without models says of itself, for the page's message: why the model stopped,
+/// the tokens it wrote and how many of them were reasoning, a refusal, and the length of its text.
+/// Never the text: it is the model's, and may repeat the page.
+fn answer_facts(answer: &Value) -> String {
+    let choice = &answer["choices"][0];
+    let mut facts = Vec::new();
+    match choice["finish_reason"].as_str() {
+        Some("length") => facts.push(format!("it reached the limit of {EXTRACTION_OUTPUT_TOKENS} tokens")),
+        Some(other) => facts.push(format!("finish_reason {other}")),
+        None => {}
+    }
+    let usage = &answer["usage"];
+    match (usage["completion_tokens"].as_u64(), usage["completion_tokens_details"]["reasoning_tokens"].as_u64()) {
+        (Some(n), Some(r)) => facts.push(format!("{n} tokens written, {r} of them reasoning")),
+        (Some(n), None) => facts.push(format!("{n} tokens written")),
+        _ => {}
+    }
+    if choice["message"]["refusal"].as_str().is_some_and(|r| !r.trim().is_empty()) {
+        facts.push("the model refused".into());
+    }
+    let text = choice["message"]["content"].as_str().unwrap_or_default();
+    facts.push(format!("{} characters of text", text.chars().count()));
+    facts.join("; ")
 }
 
 /// `models` as a list: a model that ignores the schema may key them by model instead.
@@ -460,6 +484,25 @@ mod tests {
         let openai = extraction_prompt("OpenAI", vendor_guidance("openai"), "gpt-4o", "text", (1, 1));
         assert!(!openai.contains("Global"), "{openai}");
         assert!(openai.contains("answers.\nUse null for anything"), "{openai}");
+    }
+
+    #[test]
+    fn an_answer_without_models_says_why_and_never_what() {
+        let cut = json!({
+            "choices": [{ "finish_reason": "length", "message": { "content": "{\"models\": [{\"model\": \"gpt-a\"" } }],
+            "usage": { "completion_tokens": 16000, "completion_tokens_details": { "reasoning_tokens": 15200 } }
+        });
+        assert_eq!(
+            answer_facts(&cut),
+            "it reached the limit of 16000 tokens; 16000 tokens written, 15200 of them reasoning; 29 characters of text"
+        );
+        let refused = json!({ "choices": [{ "finish_reason": "stop",
+                                            "message": { "content": null, "refusal": "I can't help with that." } }] });
+        assert_eq!(answer_facts(&refused), "finish_reason stop; the model refused; 0 characters of text");
+        let filtered = json!({ "choices": [{ "finish_reason": "content_filter", "message": { "content": "" } }],
+                               "usage": { "completion_tokens": 12 } });
+        assert_eq!(answer_facts(&filtered), "finish_reason content_filter; 12 tokens written; 0 characters of text");
+        assert_eq!(answer_facts(&Value::Null), "0 characters of text");
     }
 
     #[test]
