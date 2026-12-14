@@ -287,7 +287,7 @@ Two things change in standalone mode:
   reached the limit` and how many of the tokens were reasoning. Try a model that reasons less, or a
   **Context window** on **Settings** under 64,000, which gives each call less to read. A page that
   lists many models fills the limit without reasoning too (Azure's, with GPT-5.4: 16,000 tokens, none
-  of them reasoning); the smaller window is then the remedy.
+  of them reasoning); the smaller window is then the remedy (34,000 reads Azure's in two calls).
 
 In the full stack, pacod-stack always sets gateway mode's variables, to the gateway and the
 aggregator's key there. To offer standalone mode as well, set `AGG_LLM_URL`, `AGG_LLM_MODEL` and
