@@ -65,6 +65,36 @@ async fn a_new_installation_starts_from_the_vendors_and_their_lists() {
 }
 
 #[tokio::test]
+async fn a_site_a_later_release_knows_of_reaches_a_vendor_seeded_before_once() {
+    const AZURE: &str = "https://azure.microsoft.com/en-us/pricing/details/azure-openai";
+    let db = database().await;
+    let s = Server::start(|c| c.database_url = db.clone()).await;
+    let (_, azure) = s.api("GET", "/vendors/azure", None).await;
+    assert_eq!(azure["sites"], json!([AZURE]), "{azure}");
+    assert_eq!(azure["complete"], false, "its page leaves out models Azure still serves: {azure}");
+
+    // An installation that seeded Azure before a release knew of its page gets it at the next start.
+    sqlx::query("UPDATE vendors SET sites = '{}' WHERE id = 'azure'").execute(s.store.pool()).await.unwrap();
+    sqlx::query("UPDATE settings SET seeded = array_remove(seeded, $1)")
+        .bind(format!("site:{AZURE}"))
+        .execute(s.store.pool())
+        .await
+        .unwrap();
+    drop(s);
+    let s = Server::start(|c| c.database_url = db.clone()).await;
+    let (_, mut azure) = s.api("GET", "/vendors/azure", None).await;
+    assert_eq!(azure["sites"], json!([AZURE]), "{azure}");
+    assert_eq!(azure["complete"], false, "{azure}");
+
+    // Once: what an administrator removes stays removed.
+    azure["sites"] = json!([]);
+    assert_eq!(s.api("PUT", "/vendors/azure", Some(azure)).await.0, 200);
+    drop(s);
+    let s = Server::start(|c| c.database_url = db.clone()).await;
+    assert_eq!(s.api("GET", "/vendors/azure", None).await.1["sites"], json!([]));
+}
+
+#[tokio::test]
 async fn a_page_is_normalised_checked_and_decided_on() {
     let s = Server::start(|_| {}).await;
     let url = "https://Example.COM/pricing/?utm_source=news#table";

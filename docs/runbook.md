@@ -64,9 +64,16 @@ The aggregator's own stack also needs `POSTGRES_PASSWORD`, `PID_DB_PASSWORD`, `P
    are fetched but not read.
 8. On **Vendors**, mark a vendor complete once its pages list all its models. Gateways retire
    models only for a complete vendor. The two clouds with gateway presets, `google-vertex` and
-   `azure` (Azure OpenAI), have prices of their own from LiteLLM's list. For Azure these are the
-   Global Standard deployments' prices: a Data Zone or Regional deployment costs more, and the
-   gateway prices it by hand.
+   `azure` (Azure OpenAI), have prices of their own from LiteLLM's list.
+   - `azure` also has its own pricing page (`azure.microsoft.com/en-us/pricing/details/azure-openai`).
+     An installation that started before this release gets it at its next start, once: a site
+     removed on **Vendors** stays removed. Confirm the page on **Pages**.
+   - The page prices each model per deployment type. It is read for the Global Standard rates, and
+     for Global Batch as the batch variant. A Data Zone or Regional deployment costs more, about a
+     tenth, and a contract may give a discount. The gateway's provider carries both as its price
+     factor.
+   - Leave `azure` not complete. The page lists the models Azure offers now, and Azure keeps older
+     ones deployed.
 9. For a gateway, make a service account with `agg.consumer` at pacod-id, and
    [integration.md](integration.md) section 2 says the rest.
 
@@ -163,7 +170,7 @@ them, nor the price history.
 | A run fails with `N of M pages did not reach the server` | The scraper read them, but the server did not take its reports, and the message holds the first error. A vendor is published only when all its pages arrived, so its data stays as it was. Check `docker logs pacod-aggregator` and PostgreSQL's disk, then **Check now** on **Runs**. The next run otherwise waits for the schedule. |
 | A page always fails | The vendor may refuse the scraper. The last check's message on **Pages** says what it answered. |
 | Every page fails with `the extraction model answered 400` | The message holds the endpoint's reason. Usually it is the name of the limit, `AGG_LLM_MAX_TOKENS_FIELD`, or a model without structured output. See section 13. |
-| A page fails with `did not answer with a JSON object` | The model may have run out of room. See section 13. |
+| A page fails with `did not answer with a JSON object` | The brackets say why. `it reached the limit` means the model ran out of room: with much of it reasoning, see section 13; with little, the answer itself is too long for one call, so lower the **Context window** on **Settings**. `finish_reason content_filter` is the provider's filter, and `the model refused` the model itself: try another model. |
 | Pages are not read after a switch of the mode | **Overview** names what is missing. A mode never falls back to the other, so set its endpoint or model, or choose the other mode. |
 | **Settings** says the gateway's list could not be read | The message holds the reason. `AGG_GW_URL` must be the gateway's address with its `/v1`, and `AGG_GW_KEY` a key it takes. The saved model stays as it is. |
 | In gateway mode every page fails with `the extraction model answered 403`, or the list with 403 | `AGG_GW_AGENT` names an agent the key is not bound to at the gateway. Set the key's agent, or leave it empty, and recreate the server. |
@@ -259,7 +266,15 @@ The endpoint has to meet these conditions:
 | It takes `response_format` with a strict `json_schema`. | Every answer is held to that shape. An endpoint that refuses it fails every page. |
 | In standalone mode, `AGG_LLM_MAX_TOKENS_FIELD` is the name it takes. | OpenAI's newer models refuse `max_tokens`, and other endpoints may refuse `max_completion_tokens`. A gateway translates it, so gateway mode does not read this variable. |
 
-Anthropic's Messages API, Gemini and Azure OpenAI each differ from this. They go through a pacod-gw.
+Anthropic's Messages API and Gemini each differ from this. They go through a pacod-gw.
+
+Azure OpenAI's v1 API meets these conditions:
+
+- `AGG_LLM_URL` is `https://<resource>.openai.azure.com/openai/v1`, or the region's address with
+  `/openai/v1`.
+- `AGG_LLM_KEY` is the resource's key. It is sent as a bearer token, which v1 takes.
+- `AGG_LLM_MODEL` is a deployment's name.
+- `AGG_LLM_MAX_TOKENS_FIELD` is `max_completion_tokens`.
 
 Two things change in standalone mode:
 
@@ -268,8 +283,11 @@ Two things change in standalone mode:
   limit at the provider.
 - **Long answers.** One call may write 16,000 tokens. On OpenAI's reasoning models that limit covers
   the reasoning and the answer together, so a model can use it up before it finishes. The page then
-  fails with `the extraction model did not answer with a JSON object`. Try a model that reasons
-  less, or a **Context window** on **Settings** under 64,000, which gives each call less to read.
+  fails with `the extraction model did not answer with a JSON object`, and the brackets say `it
+  reached the limit` and how many of the tokens were reasoning. Try a model that reasons less, or a
+  **Context window** on **Settings** under 64,000, which gives each call less to read. A page that
+  lists many models fills the limit without reasoning too (Azure's, with GPT-5.4: 16,000 tokens, none
+  of them reasoning); the smaller window is then the remedy (34,000 reads Azure's in two calls).
 
 In the full stack, pacod-stack always sets gateway mode's variables, to the gateway and the
 aggregator's key there. To offer standalone mode as well, set `AGG_LLM_URL`, `AGG_LLM_MODEL` and

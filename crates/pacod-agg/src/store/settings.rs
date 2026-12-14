@@ -10,12 +10,13 @@ impl Store {
         sqlx::query_as("SELECT doc, version FROM settings").fetch_one(self.pool()).await
     }
 
-    /// The vendors already seeded.
+    /// What is already seeded: vendors by id, and the sites a later release added to a vendor as
+    /// `site:<url>` (`seeds.rs`).
     pub async fn seeded(&self) -> Result<Vec<String>> {
         sqlx::query_scalar("SELECT seeded FROM settings").fetch_one(self.pool()).await
     }
 
-    /// Notes that a vendor was seeded.
+    /// Notes that a vendor, or a site (`site:<url>`), was seeded.
     pub async fn seeded_add(&self, vendor: &str) -> Result<()> {
         sqlx::query("UPDATE settings SET seeded = array_append(seeded, $1)").bind(vendor).execute(self.pool()).await?;
         Ok(())
