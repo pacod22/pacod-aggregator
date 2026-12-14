@@ -5,6 +5,7 @@
 //! administrator confirms each. The lists are active from the first check, at a lower priority,
 //! so that the catalogue is not empty on the first day. Each vendor is seeded once: what an
 //! administrator removes or dismisses stays that way, and a vendor a later release adds arrives.
+//! So does a page a later release knows of for a vendor seeded before (`ADDED_SITES`), once.
 
 use pacod_agg_catalog::{litellm, openrouter, vendors};
 
@@ -25,11 +26,23 @@ const SITES: &[(&str, &[&str])] = &[
     ("moonshot", &["https://platform.kimi.ai/docs/pricing/chat"]),
 ];
 
+/// Pages a later release knows of, for vendors an installation may have seeded before. Each is
+/// added once to its vendor's sites, whether the vendor is new or not, and noted among what is
+/// seeded as `site:<url>`: one an administrator removes stays removed. They do not make a vendor
+/// complete.
+const ADDED_SITES: &[(&str, &str)] = &[
+    // Azure's own prices, per deployment type; the reading takes Global Standard and Global Batch
+    // (`readings::vendor_guidance`). The page lists the models Azure offers now, and Azure keeps
+    // older ones deployed: a model missing from it is not gone.
+    ("azure", "https://azure.microsoft.com/en-us/pricing/details/azure-openai"),
+];
+
 /// Where a list ranks: after every page an administrator confirms.
 pub const LIST_PRIORITY: i32 = 100;
 
-/// Adds the vendors not seeded yet, each with its lists. A vendor with pages of its own counts
-/// as complete once they are read; one known from the lists alone never does.
+/// Adds the vendors not seeded yet, each with its lists, then the sites a later release added. A
+/// vendor with pages of its own counts as complete once they are read; one known from the lists
+/// alone never does.
 pub async fn ensure(store: &Store) -> sqlx::Result<()> {
     let seeded = store.seeded().await?;
     for v in vendors::VENDORS.iter().filter(|v| !seeded.iter().any(|s| s == v.id)) {
@@ -61,6 +74,16 @@ pub async fn ensure(store: &Store) -> sqlx::Result<()> {
             };
             store.page_add(&page).await?;
         }
+    }
+    let seeded = store.seeded().await?;
+    for (vendor, url) in ADDED_SITES {
+        let mark = format!("site:{url}");
+        if seeded.contains(&mark) {
+            continue;
+        }
+        // A vendor an administrator removed stays removed: there is nothing to add the site to.
+        store.vendor_site_add(vendor, url).await?;
+        store.seeded_add(&mark).await?;
     }
     Ok(())
 }

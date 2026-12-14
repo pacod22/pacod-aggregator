@@ -64,9 +64,16 @@ The aggregator's own stack also needs `POSTGRES_PASSWORD`, `PID_DB_PASSWORD`, `P
    are fetched but not read.
 8. On **Vendors**, mark a vendor complete once its pages list all its models. Gateways retire
    models only for a complete vendor. The two clouds with gateway presets, `google-vertex` and
-   `azure` (Azure OpenAI), have prices of their own from LiteLLM's list. For Azure these are the
-   Global Standard deployments' prices: a Data Zone or Regional deployment costs more, and the
-   gateway prices it by hand.
+   `azure` (Azure OpenAI), have prices of their own from LiteLLM's list.
+   - `azure` also has its own pricing page (`azure.microsoft.com/en-us/pricing/details/azure-openai`).
+     An installation that started before this release gets it at its next start, once: a site
+     removed on **Vendors** stays removed. Confirm the page on **Pages**.
+   - The page prices each model per deployment type. It is read for the Global Standard rates, and
+     for Global Batch as the batch variant. A Data Zone or Regional deployment costs more, about a
+     tenth, and a contract may give a discount. The gateway's provider carries both as its price
+     factor.
+   - Leave `azure` not complete. The page lists the models Azure offers now, and Azure keeps older
+     ones deployed.
 9. For a gateway, make a service account with `agg.consumer` at pacod-id, and
    [integration.md](integration.md) section 2 says the rest.
 
@@ -259,7 +266,15 @@ The endpoint has to meet these conditions:
 | It takes `response_format` with a strict `json_schema`. | Every answer is held to that shape. An endpoint that refuses it fails every page. |
 | In standalone mode, `AGG_LLM_MAX_TOKENS_FIELD` is the name it takes. | OpenAI's newer models refuse `max_tokens`, and other endpoints may refuse `max_completion_tokens`. A gateway translates it, so gateway mode does not read this variable. |
 
-Anthropic's Messages API, Gemini and Azure OpenAI each differ from this. They go through a pacod-gw.
+Anthropic's Messages API and Gemini each differ from this. They go through a pacod-gw.
+
+Azure OpenAI's v1 API meets these conditions:
+
+- `AGG_LLM_URL` is `https://<resource>.openai.azure.com/openai/v1`, or the region's address with
+  `/openai/v1`.
+- `AGG_LLM_KEY` is the resource's key. It is sent as a bearer token, which v1 takes.
+- `AGG_LLM_MODEL` is a deployment's name.
+- `AGG_LLM_MAX_TOKENS_FIELD` is `max_completion_tokens`.
 
 Two things change in standalone mode:
 

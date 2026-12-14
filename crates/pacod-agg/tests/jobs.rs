@@ -106,7 +106,10 @@ async fn the_check_reads_the_confirmed_pages_on_its_own_schedule() {
 #[tokio::test]
 async fn the_scan_starts_from_the_pages_and_the_vendors_seeds() {
     let s = Server::start(|_| {}).await;
-    sqlx::query("DELETE FROM vendors WHERE id NOT IN ('deepseek', 'mistral')").execute(s.store.pool()).await.unwrap();
+    sqlx::query("DELETE FROM vendors WHERE id NOT IN ('azure', 'deepseek', 'mistral')")
+        .execute(s.store.pool())
+        .await
+        .unwrap();
     let models = s.add_page("mistral", "https://mistral.example/models").await;
 
     // Never scanned: due at once. A vendor with nowhere to start is left out, a list is no place
@@ -118,6 +121,11 @@ async fn the_scan_starts_from_the_pages_and_the_vendors_seeds() {
     assert_eq!(
         of("deepseek")["roots"],
         json!([{ "url": "https://api-docs.deepseek.com/quick_start/pricing", "page_id": null, "seed": true }])
+    );
+    // A site a later release added (seeds.rs) is a root like any other.
+    assert_eq!(
+        of("azure")["roots"],
+        json!([{ "url": "https://azure.microsoft.com/en-us/pricing/details/azure-openai", "page_id": null, "seed": true }])
     );
     assert_eq!(
         of("mistral")["roots"],
@@ -131,7 +139,7 @@ async fn the_scan_starts_from_the_pages_and_the_vendors_seeds() {
     let run_id = l["run_id"].as_str().unwrap().to_owned();
     finish(&s, "scan", &run_id).await;
     let (_, runs) = s.api("GET", "/runs?job=scan", None).await;
-    assert_eq!((runs[0]["trigger"].as_str(), runs[0]["covers"].as_array().map(Vec::len)), (Some("schedule"), Some(2)));
+    assert_eq!((runs[0]["trigger"].as_str(), runs[0]["covers"].as_array().map(Vec::len)), (Some("schedule"), Some(3)));
 
     // Asked for by hand, the scan runs again; the check is a job of its own.
     assert_eq!(s.api("POST", "/runs/scan", None).await.0, 202);
@@ -261,7 +269,10 @@ async fn a_scraper_without_its_browser_is_named_on_the_console() {
 #[tokio::test]
 async fn what_the_scan_finds_is_proposed_and_what_moved_is_flagged() {
     let s = Server::start(|_| {}).await;
-    sqlx::query("DELETE FROM vendors WHERE id NOT IN ('deepseek', 'mistral')").execute(s.store.pool()).await.unwrap();
+    sqlx::query("DELETE FROM vendors WHERE id NOT IN ('azure', 'deepseek', 'mistral')")
+        .execute(s.store.pool())
+        .await
+        .unwrap();
     let models = s.add_page("mistral", "https://mistral.example/models").await;
     let old = s.add_page("mistral", "https://mistral.example/old-prices").await;
     assert_eq!(s.api("POST", &format!("/pages/{old}/dismiss"), None).await.0, 200);

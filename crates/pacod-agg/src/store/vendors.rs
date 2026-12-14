@@ -110,6 +110,20 @@ impl Store {
         .await
     }
 
+    /// Adds a site to a vendor that does not have it; `false` when there is no such vendor or it
+    /// has the site already.
+    pub async fn vendor_site_add(&self, id: &str, url: &str) -> Result<bool> {
+        let added = sqlx::query(
+            "UPDATE vendors SET sites = array_append(sites, $2), updated_at = now()
+             WHERE id = $1 AND NOT ($2 = ANY(sites))",
+        )
+        .bind(id)
+        .bind(url)
+        .execute(self.pool())
+        .await?;
+        Ok(added.rows_affected() > 0)
+    }
+
     pub async fn vendor_delete(&self, id: &str) -> Result<bool> {
         Ok(sqlx::query("DELETE FROM vendors WHERE id = $1").bind(id).execute(self.pool()).await?.rows_affected() > 0)
     }

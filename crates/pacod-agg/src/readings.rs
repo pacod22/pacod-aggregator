@@ -171,12 +171,12 @@ async fn extract_page(
     let failed = |e: sqlx::Error| Unread::Failed(e.to_string());
     let vendor: Option<Vendor> = st.store.vendor(&page.vendor_id).await.map_err(failed)?;
     let vendor = vendor.map(|v| v.display_name).unwrap_or_default();
+    let guidance = vendor_guidance(&page.vendor_id);
     let known = st.store.known_model_ids(&page.vendor_id).await.map_err(failed)?.join(", ");
     let mut all = PageExtraction { chunks: chunks.len() as u32, ..Default::default() };
     for (i, chunk) in chunks.iter().enumerate() {
-        let answer = call_extraction(st, settings, &run.id, &vendor, &known, chunk, (i + 1, chunks.len()))
-            .await
-            .map_err(Unread::Failed)?;
+        let prompt = extraction_prompt(&vendor, guidance, &known, chunk, (i + 1, chunks.len()));
+        let answer = call_extraction(st, settings, &run.id, &prompt).await.map_err(Unread::Failed)?;
         let found = models_from_answer(&answer, &page.url);
         all.notes.extend(found.notes);
         for m in found.models {
@@ -275,8 +275,31 @@ fn extraction_schema() -> Value {
     object(json!({ "models": { "type": "array", "items": object(properties) } }))
 }
 
-fn extraction_prompt(vendor: &str, known: &str, text: &str, (part, parts): (usize, usize)) -> String {
+/// What the reading of a vendor's pages must know beyond what every page is read for: how the
+/// vendor lays out its prices, where that is not as most do.
+fn vendor_guidance(vendor_id: &str) -> Option<&'static str> {
+    match vendor_id {
+        "azure" => Some(
+            "Azure prices each model once per deployment type: Global, Data Zone (US or EU) and Regional, each \
+             with Standard and Batch rates, and some also with Provisioned rates per hour. Give the Global \
+             Standard rates as the model's rates and the Global Batch rates as its batch variant. Leave out Data \
+             Zone, Regional, Provisioned, fine-tuning and hosting rates, even where a model has no Global price: \
+             then use null. Give each model once, by its model name (\"gpt-4o-mini\", not \"GPT-4o mini \
+             Global\").",
+        ),
+        _ => None,
+    }
+}
+
+fn extraction_prompt(
+    vendor: &str,
+    guidance: Option<&str>,
+    known: &str,
+    text: &str,
+    (part, parts): (usize, usize),
+) -> String {
     let part = if parts > 1 { format!(" This is part {part} of {parts} of the page.") } else { String::new() };
+    let guidance = guidance.map(|g| format!("{g}\n")).unwrap_or_default();
     format!(
         "The text below is a page of the provider \"{vendor}\" that describes models, what they can do, and \
          their prices.{part} List every model the page describes.\n\
@@ -304,6 +327,7 @@ fn extraction_prompt(vendor: &str, known: &str, text: &str, (part, parts): (usiz
          video, embedding and ranking; vision is whether it takes images, tools whether it calls functions, \
          structured_output whether its answers can be held to a JSON schema, reasons whether it thinks before it \
          answers.\n\
+         {guidance}\
          Use null for anything the page does not state; do not guess. In \"evidence\" quote the words of the page \
          the prices come from.\n\n\
          --- page ---\n{text}"
@@ -322,20 +346,12 @@ fn no_endpoint(st: &AppState, settings: &Settings) -> String {
 /// A gateway is told what the call is for, the run it belongs to, and the agent its key speaks for
 /// where one is set, so that its reports group the calls of a run. A provider's own endpoint is told
 /// none of it.
-async fn call_extraction(
-    st: &AppState,
-    settings: &Settings,
-    run_id: &str,
-    vendor: &str,
-    known: &str,
-    text: &str,
-    part: (usize, usize),
-) -> Result<Value, String> {
+async fn call_extraction(st: &AppState, settings: &Settings, run_id: &str, prompt: &str) -> Result<Value, String> {
     let link = st.config.link(settings).ok_or_else(|| no_endpoint(st, settings))?;
     let model = st.config.extraction_model(settings).ok_or("no extraction model is set")?;
     let mut body = json!({
         "model": model,
-        "messages": [{ "role": "user", "content": extraction_prompt(vendor, known, text, part) }],
+        "messages": [{ "role": "user", "content": prompt }],
         "response_format": { "type": "json_schema",
                              "json_schema": { "name": "price_page", "schema": extraction_schema(), "strict": true } },
     });
@@ -434,6 +450,16 @@ mod tests {
         assert_eq!(rows, 40);
         // A line longer than a part is cut.
         assert_eq!(chunk_text(&"x".repeat(450), 200).len(), 3);
+    }
+
+    #[test]
+    fn only_azures_pages_are_read_with_its_guidance() {
+        let azure = extraction_prompt("Microsoft (Azure OpenAI)", vendor_guidance("azure"), "gpt-4o", "text", (1, 1));
+        assert!(azure.contains("Give the Global Standard rates as the model's rates"), "{azure}");
+        assert!(azure.find("Global Standard").unwrap() < azure.find("--- page ---").unwrap(), "{azure}");
+        let openai = extraction_prompt("OpenAI", vendor_guidance("openai"), "gpt-4o", "text", (1, 1));
+        assert!(!openai.contains("Global"), "{openai}");
+        assert!(openai.contains("answers.\nUse null for anything"), "{openai}");
     }
 
     #[test]
