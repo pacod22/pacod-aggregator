@@ -1,0 +1,126 @@
+name: CI
+
+# What a change must pass. The jobs call the Makefile's targets, so CI and a local run check the
+# same thing (docs/runbook.md, section 14). Nothing here depends on another site's content:
+# advisories, which appear without a change to the code, are in audit.yml, and the end-to-end test,
+# whose stack scans the real vendors' sites, is in e2e.yml.
+#
+# Actions are pinned to a commit; the comment names the release. The versions of Rust and Node
+# come from the files that build the images.
+
+on:
+  push:
+    # ci/<anything> checks a branch without a pull request.
+    branches: [main, "ci/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Line numbers are enough for a backtrace, and keep the build and its cache small.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  # ---------------------------------------------------------------------------------------
+  rust-lint:
+    name: Rust (format, lints, licences)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust, as rust-toolchain.toml says
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Cargo.lock matches the manifests
+        run: cargo fetch --locked
+      - run: make fmt-check
+      - run: make clippy
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        with:
+          tool: cargo-deny@0.20.2
+      - name: Licences, banned crates and sources (deny.toml)
+        run: make deny DENY_CHECKS="bans licenses sources"
+
+  # ---------------------------------------------------------------------------------------
+  rust-test:
+    name: Rust (tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust, as rust-toolchain.toml says
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust-dev
+          # A failed test does not make the compiled crates worse.
+          cache-on-failure: "true"
+      - name: PostgreSQL and the browser
+        run: make test-services
+      # Through make, which names the browser: without one its tests are skipped and pass.
+      - run: make test TEST_ARGS="--locked --no-fail-fast"
+
+  # ---------------------------------------------------------------------------------------
+  console:
+    name: Console (format, types, tests, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node version of the console's image
+        id: node
+        run: echo "version=$(sed -n 's/^ARG NODE_VERSION=//p' deploy/docker/ui.Dockerfile)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: make ui-check
+      - name: The console's types match docs/openapi.json
+        run: make api-types-check
+      - name: The console's permissions match authz/agg.yaml
+        run: make authz-check
+
+  # ---------------------------------------------------------------------------------------
+  deploy:
+    name: Deployment files, workflows, scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make deploy-check
+
+  # ---------------------------------------------------------------------------------------
+  images:
+    name: Images (build, start)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build every image
+        run: make images VERSION=dev
+      - name: No image runs as root
+        run: make images-check VERSION=dev
+      - name: The server, the console and pacod-id start and are ready
+        run: make start-check
+      - name: Logs
+        if: failure()
+        run: make logs

@@ -1,0 +1,50 @@
+name: End to end
+
+# The whole development stack and "make smoke": sign-in, scan, check, extraction by the mock model,
+# catalogue, console. Apart from ci.yml, because a new stack scans the real vendors' sites first and
+# the test waits for its turn: on every push that would load their sites, and a slow one would hold
+# up a merge. Red here may mean that a vendor's site is slow, so read the logs first.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  push:
+    branches: [main, "ci/**"]
+    paths: [.github/workflows/e2e.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # As in ci.yml, whose cache this reads.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  smoke:
+    name: Development stack and smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust, as rust-toolchain.toml says
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # The tests' cache, which holds what the smoke test's program needs.
+          shared-key: rust-dev
+          save-if: "false"
+      - name: Build the images and start the stack
+        run: make dev-up
+      - run: make smoke
+      - name: Logs
+        if: failure()
+        run: make logs

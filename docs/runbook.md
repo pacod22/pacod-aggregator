@@ -295,3 +295,37 @@ aggregator's key there. To offer standalone mode as well, set `AGG_LLM_URL`, `AG
 `AGG_LLM_MAX_TOKENS_FIELD` in `stack.env`, and `AGG_LLM_KEY` in `stack.local.env`, then `make up`.
 `AGG_GW_MODEL` names the gateway's model there. Both endpoints are then on the server, each with its
 own key, and the gateway's key is never sent to the endpoint named.
+
+## 14. Continuous integration
+
+GitHub Actions runs the Makefile's targets, so a red job can be repeated on a developer's machine
+with the command in the table. It publishes nothing and holds no secret.
+
+| Workflow | Runs on | Red means |
+|---|---|---|
+| `.github/workflows/ci.yml` | Every push to `main` or to a branch named `ci/<anything>`, every pull request, and by hand. | The change broke something. |
+| `.github/workflows/audit.yml` | Every Monday, a change of a lock file or `deny.toml`, and by hand. | A dependency has a published advisory. Update it. |
+| `.github/workflows/e2e.yml` | Every Monday, a change of the workflow itself, and by hand. | The path from scan to catalogue broke, or a vendor's site was slow. Read the logs first. |
+
+The jobs of `ci.yml`:
+
+| Job | Runs |
+|---|---|
+| Rust (format, lints, licences) | `make fmt-check`, `make clippy`, and `make deny` without the advisories |
+| Rust (tests) | `make test`, with PostgreSQL and the browser of `make test-services` |
+| Console | `make ui-check`, `make api-types-check`, `make authz-check` |
+| Deployment files, workflows, scripts | `make deploy-check` |
+| Images | `make images`, `make images-check`, `make start-check` |
+
+`make start-check` starts the development stack without the scraper, and waits for `/readyz`. With
+the scraper, a new stack scans the real vendors' sites at once. That is why `make smoke`, which
+waits for that scan, is in `e2e.yml` and not in `ci.yml`. On a developer's machine, run it only when
+no other pacod stack runs: the containers have the same names (section 12).
+
+Each version is written once, or a check compares the copies:
+
+| What | Where |
+|---|---|
+| Rust | `rust-toolchain.toml` and `RUST_VERSION` in `deploy/docker/rust.Dockerfile`. `make deploy-check` compares the two. |
+| Node | `NODE_VERSION` in `deploy/docker/ui.Dockerfile`, which `ci.yml` reads. |
+| Actions | Pinned to a commit in the workflows. The comment names the release. |
