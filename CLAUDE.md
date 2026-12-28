@@ -17,6 +17,7 @@ Read [README.md](README.md) first, then [docs/architecture.md](docs/architecture
 | `authz/agg.yaml` | Roles and permissions; the server's checks and `ui/src/lib/authz.generated.ts` come from it. |
 | `deploy/` | Dockerfiles, compose files, Caddy, pacod-id, Prometheus, Grafana. `docker-compose.yml` is the app file, `docker-compose.standalone.yml` its copies of the shared components, `docker-compose.dev.yml` the overrides for development. |
 | `platform/` | The fragments of the shared configuration, read by this stack and by the full stack (pacod-stack). |
+| `.github/workflows/` | CI, the dependency audit and the weekly end-to-end test ([docs/runbook.md](docs/runbook.md), section 14). |
 | `vendor/pacod-id`, `ui/vendor` | pacod-id at a pinned commit, by `scripts/vendor-pacod-id.sh`. Never edit them here. |
 
 ## Commands
@@ -24,7 +25,7 @@ Read [README.md](README.md) first, then [docs/architecture.md](docs/architecture
 ```sh
 make test-services   # PostgreSQL (25435) and a browser (29150) for the tests
 make verify          # fmt, clippy -D warnings, every test, OpenAPI and authz drift, console, cargo deny
-make deploy-check    # the compose files, the edge, the alert rules and their tests, the dashboard
+make deploy-check    # Rust versions, workflows, scripts, compose files, the edge, the alert rules, the dashboard
 
 make dev-up          # the stack from the working tree, with the mock vendor
 make smoke           # end to end, signing in through pacod-id and using the console
@@ -57,6 +58,8 @@ make down
 - **Variables.** A new one goes into `config.rs` and `deploy/.env.example`; a test checks that the
   two agree.
 - **Dependencies.** `deny.toml` allows registry sources only; `cargo deny --locked check`.
+- **CI calls the Makefile's targets**: a new check goes into a target, not into a workflow. Actions
+  are pinned to a commit. Nothing in `ci.yml` may reach a vendor's site.
 - **Code style.** `rustfmt.toml` (120 columns); `make fmt`, never `cargo fmt --all`, which would
   format the vendored crates. Comments say why, in full sentences.
 - **Documentation** is British English, with short declarative sentences, tables, and numbered

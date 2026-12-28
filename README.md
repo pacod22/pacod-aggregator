@@ -1,5 +1,7 @@
 # pacod-aggregator
 
+[![CI](https://github.com/pacod22/pacod-aggregator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pacod22/pacod-aggregator/actions/workflows/ci.yml)
+
 **Model data for AI gateways: which LLM models a vendor offers, what they can do, which
 parameters they take and what they cost, read from the vendors' own pages.**
 
