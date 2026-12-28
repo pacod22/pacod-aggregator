@@ -322,7 +322,30 @@ the scraper, a new stack scans the real vendors' sites at once. That is why `mak
 waits for that scan, is in `e2e.yml` and not in `ci.yml`. On a developer's machine, run it only when
 no other pacod stack runs: the containers have the same names (section 12).
 
-Each version is written once, or a check compares the copies:
+**Merging into `main`.** A ruleset on GitHub ("main: CI must pass") accepts a commit on `main` only
+when all five jobs of `ci.yml` have passed on it. Nobody is exempt. A merge made locally is a new
+commit that CI has not seen, so pushing it straight to `main` is refused. Two ways work:
+
+| Way | How |
+|---|---|
+| Pull request | Open it from the branch, and merge it on GitHub when the five jobs are green. GitHub looks at the jobs of the branch's last commit. |
+| Terminal | Merge locally, push the merge commit to a `ci/` branch, wait for the five jobs, then push `main`. |
+
+```sh
+git push origin main:ci/merge       # CI runs on the merge commit
+git push origin main                # accepted once the five jobs are green
+git push origin --delete ci/merge
+```
+
+- **Renaming a job blocks `main`.** The ruleset names the jobs exactly as `ci.yml` does, and waits for
+  a name that no longer reports. Change the ruleset together with the job's `name`. A new job is
+  required only once it is added there.
+- **The audit and the end-to-end test are not required.** They do not run on every change, so a merge
+  would wait for them forever.
+- **A branch may be behind `main`.** Its jobs still count when `main` has moved since. CI runs again
+  on `main` after the merge.
+
+**Versions.** Each is written once, or a check compares the copies:
 
 | What | Where |
 |---|---|
