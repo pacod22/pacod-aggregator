@@ -369,11 +369,12 @@ async fn walk(s: &Smoke, vendor: &str, mut settings: Value) -> anyhow::Result<()
     ensure!(st == 201, "adding the vendor answered {st}: {v}");
 
     // The scan starts from the seed, follows the sitemap and keeps out of what robots.txt forbids.
-    // It waits its turn: on a new stack the first scan of the real vendors takes minutes.
+    // It waits its turn: on a new stack the first scan of the real vendors takes minutes, on a
+    // GitHub runner seven and a half.
     let (st, _) = s.api("POST", "/runs/scan", None).await?;
     ensure!(st == 202, "asking for a scan answered {st}");
     let proposed: Vec<Value> = s
-        .wait_for("the scan's proposals", Duration::from_secs(420), async || {
+        .wait_for("the scan's proposals", Duration::from_secs(900), async || {
             let (_, pages) = s.api("GET", &format!("/pages?vendor_id={vendor}&status=proposed"), None).await?;
             let list = pages.as_array().cloned().unwrap_or_default();
             let found = |wanted: &str| list.iter().any(|p| p["url"].as_str().is_some_and(|u| u.ends_with(wanted)));
