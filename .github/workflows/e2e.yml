@@ -9,7 +9,7 @@ on:
   schedule:
     - cron: "17 5 * * 1"
   push:
-    branches: [main, "ci/**"]
+    branches: [main, development, "ci/**"]
     paths: [.github/workflows/e2e.yml]
   workflow_dispatch:
 

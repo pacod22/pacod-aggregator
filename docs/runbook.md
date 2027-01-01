@@ -303,7 +303,7 @@ with the command in the table. It publishes nothing and holds no secret.
 
 | Workflow | Runs on | Red means |
 |---|---|---|
-| `.github/workflows/ci.yml` | Every push to `main` or to a branch named `ci/<anything>`, every pull request, and by hand. | The change broke something. |
+| `.github/workflows/ci.yml` | Every push to `main`, to `development` or to a branch named `ci/<anything>`, every pull request, and by hand. | The change broke something. |
 | `.github/workflows/audit.yml` | Every Monday, a change of a lock file or `deny.toml`, and by hand. | A dependency has a published advisory. Update it. |
 | `.github/workflows/e2e.yml` | Every Monday, a change of the workflow itself, and by hand. | The path from scan to catalogue broke, or a vendor's site was slow. Read the logs first. |
 
