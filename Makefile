@@ -4,7 +4,7 @@
 
 COMPOSE := docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.standalone.yml
 DEV := $(COMPOSE) -f deploy/docker-compose.dev.yml
-VERSION ?= 0.1.0
+VERSION ?= 0.6.0
 PROMTOOL := docker run --rm -v "$$PWD/deploy/prometheus:/prometheus-files:ro" --entrypoint promtool prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
 ACTIONLINT := docker run --rm -v "$$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 SHELLCHECK := docker run --rm -v "$$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
