@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # Image for agg-browser, the scraper's browser: Debian's Chromium in headless mode. Build from the
 # repository root:
@@ -9,7 +9,7 @@
 # (chromedp/headless-shell, for one) is a separate, stripped build, and a page tells it from a
 # browser at once: no window.chrome, no plugins, permissions that disagree.
 
-ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 FROM ${DEBIAN_IMAGE} AS browser
 # Empty: the newest Chromium of Debian's security archive, which keeps no older one. A browser

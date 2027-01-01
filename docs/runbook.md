@@ -349,6 +349,6 @@ git push origin --delete ci/merge
 
 | What | Where |
 |---|---|
-| Rust | `rust-toolchain.toml` and `RUST_VERSION` in `deploy/docker/rust.Dockerfile`. `make deploy-check` compares the two. |
-| Node | `NODE_VERSION` in `deploy/docker/ui.Dockerfile`, which `ci.yml` reads. |
+| Rust | `rust-toolchain.toml` and `RUST_IMAGE` in `deploy/docker/rust.Dockerfile`. `make deploy-check` compares the two. |
+| Node | `NODE_IMAGE` in `deploy/docker/ui.Dockerfile`, which `ci.yml` reads. |
 | Actions | Pinned to a commit in the workflows. The comment names the release. |
