@@ -21,7 +21,7 @@ start() {
   fi
 }
 
-start pagg-test-pg --shm-size=256m -e POSTGRES_PASSWORD=test -p 127.0.0.1:25435:5432 postgres:18.6-alpine3.24
+start pagg-test-pg --shm-size=256m -e POSTGRES_PASSWORD=test -p 127.0.0.1:25435:5432 postgres:18.6-alpine3.24@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
 
 # The scraper's browser, built from the working tree and run as deploy/docker-compose.yml runs it.
 # Its tests give each page a proxy in the test process, which the browser reaches as
