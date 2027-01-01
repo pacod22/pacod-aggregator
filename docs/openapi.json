@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "pacod-aggregator",
-    "version": "0.1.0",
+    "version": "0.6.0",
     "description": "Model data for AI gateways: the public catalogue and the console's API."
   },
   "paths": {

@@ -44,7 +44,7 @@ x-locked-down: &locked-down
 services:
   pacod-aggregator:
     <<: *locked-down
-    image: ${AGG_REGISTRY:-}pacod-agg:${AGG_VERSION:-0.1.0}
+    image: ${AGG_REGISTRY:-}pacod-agg:${AGG_VERSION:-0.6.0}
     # Built from this checkout when the image is missing, so a stack that includes only this file
     # (pacod-stack) starts without "make images" or a registry.
     build:
@@ -52,7 +52,7 @@ services:
       dockerfile: deploy/docker/rust.Dockerfile
       target: server
       args:
-        VERSION: ${AGG_VERSION:-0.1.0}
+        VERSION: ${AGG_VERSION:-0.6.0}
     container_name: pacod-aggregator
     command: ["serve"]
     environment:
@@ -111,13 +111,13 @@ services:
   # pages in agg-browser and reports what it found. No database and no key.
   agg-scraper:
     <<: *locked-down
-    image: ${AGG_REGISTRY:-}pacod-agg-scraper:${AGG_VERSION:-0.1.0}
+    image: ${AGG_REGISTRY:-}pacod-agg-scraper:${AGG_VERSION:-0.6.0}
     build:
       context: ..
       dockerfile: deploy/docker/rust.Dockerfile
       target: scraper
       args:
-        VERSION: ${AGG_VERSION:-0.1.0}
+        VERSION: ${AGG_VERSION:-0.6.0}
     container_name: agg-scraper
     environment:
       SERVICE_NAME: agg-scraper
@@ -166,12 +166,12 @@ services:
   # proxy. The image's own flags are in its entry point; these are the deployment's.
   agg-browser:
     <<: *locked-down
-    image: ${AGG_REGISTRY:-}pacod-agg-browser:${AGG_VERSION:-0.1.0}
+    image: ${AGG_REGISTRY:-}pacod-agg-browser:${AGG_VERSION:-0.6.0}
     build:
       context: ..
       dockerfile: deploy/docker/browser.Dockerfile
       args:
-        VERSION: ${AGG_VERSION:-0.1.0}
+        VERSION: ${AGG_VERSION:-0.6.0}
     container_name: agg-browser
     user: "65534:65534"
     environment:
@@ -202,13 +202,13 @@ services:
   # pacod-caddy.
   agg-console:
     <<: *locked-down
-    image: ${AGG_REGISTRY:-}pacod-agg-console:${AGG_VERSION:-0.1.0}
+    image: ${AGG_REGISTRY:-}pacod-agg-console:${AGG_VERSION:-0.6.0}
     build:
       context: ..
       dockerfile: deploy/docker/ui.Dockerfile
       target: ui
       args:
-        VERSION: ${AGG_VERSION:-0.1.0}
+        VERSION: ${AGG_VERSION:-0.6.0}
     container_name: agg-console
     environment:
       SERVICE_NAME: agg-console
