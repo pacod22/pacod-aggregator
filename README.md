@@ -1,5 +1,6 @@
 # pacod-aggregator
 
+[![Release](https://img.shields.io/github/v/release/pacod22/pacod-aggregator?label=release)](https://github.com/pacod22/pacod-aggregator/releases/latest)
 [![CI](https://github.com/pacod22/pacod-aggregator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pacod22/pacod-aggregator/actions/workflows/ci.yml)
 
 **Model data for AI gateways: which LLM models a vendor offers, what they can do, which
@@ -13,6 +14,10 @@ administrator confirms the ones to read.
 
 [pacod-gw](https://github.com/pacod22/pacod-gw) takes its model and price information from it
 once a day. It can take the same information from OpenRouter or LiteLLM instead, or from a file.
+
+**Status:** the badge shows the current official release. The eight pacod products and pacod-stack are
+released together, under one version number. They are before version 1.0: settings and interfaces may still
+change between releases. New work goes on the branch `development` ([how releases work](https://github.com/pacod22/pacod-stack#releases)).
 
 ## The catalogue
 
